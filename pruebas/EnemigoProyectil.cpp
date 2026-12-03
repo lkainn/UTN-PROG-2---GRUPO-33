@@ -14,6 +14,7 @@ bool verificar(bool condicion, const char* mensaje) {
 }
 
 int main() {
+    const SistemaColisiones colisiones;
     bool correcto = true;
 
     Enemigo enemigo(1, 100.0f, 100.0f, 56.0f, 56.0f,
@@ -22,13 +23,13 @@ int main() {
     correcto &= verificar(enemigo.obtenerDano() == 10,
                           "dano de contacto del enemigo");
     correcto &= verificar(
-        formaEnemigo.x == 100.0f && formaEnemigo.y == 100.0f &&
-        formaEnemigo.ancho == 56.0f && formaEnemigo.alto == 56.0f,
+        formaEnemigo.obtenerX() == 100.0f && formaEnemigo.obtenerY() == 100.0f &&
+        formaEnemigo.obtenerAncho() == 56.0f && formaEnemigo.obtenerAlto() == 56.0f,
         "hitbox del enemigo");
 
     Proyectil proyectil({110.0f, 110.0f}, 0.0f, 0.0f,
                         28.0f, 14.0f, 100);
-    if (SistemaColisiones::hayInterseccion(
+    if (colisiones.hayInterseccion(
             proyectil.obtenerFormaColision(),
             enemigo.obtenerFormaColision())) {
         enemigo.recibirDanio(proyectil.obtenerDano());
@@ -44,8 +45,8 @@ int main() {
     correcto &= verificar(enemigo.estaVivo(), "enemigo vivo tras reiniciar");
     const FormaColision formaReiniciada = enemigo.obtenerFormaColision();
     correcto &= verificar(
-        formaReiniciada.x == 100.0f && formaReiniciada.y == 100.0f &&
-        formaReiniciada.ancho == 56.0f && formaReiniciada.alto == 56.0f,
+        formaReiniciada.obtenerX() == 100.0f && formaReiniciada.obtenerY() == 100.0f &&
+        formaReiniciada.obtenerAncho() == 56.0f && formaReiniciada.obtenerAlto() == 56.0f,
         "hitbox restaurado al reiniciar");
 
     Enemigo enemigoLejano(2, 300.0f, 300.0f, 56.0f, 56.0f,
@@ -53,7 +54,7 @@ int main() {
     Proyectil proyectilLejano({10.0f, 10.0f}, 0.0f, 0.0f,
                               28.0f, 14.0f, 25);
     correcto &= verificar(
-        !SistemaColisiones::hayInterseccion(
+        !colisiones.hayInterseccion(
             proyectilLejano.obtenerFormaColision(),
             enemigoLejano.obtenerFormaColision()),
         "sin impacto fuera del hitbox");

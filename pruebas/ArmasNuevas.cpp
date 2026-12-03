@@ -70,7 +70,7 @@ int main()
         perdigones[indice].actualizar(1.0f);
         const Posicion posicion = perdigones[indice].obtenerPosicion();
         correcto &= comprobar(!perdigones[indice].estaActivo() &&
-            std::abs(std::hypot(posicion.x + 4.0f, posicion.y + 4.0f) - 300.0f) < 0.001f,
+            std::abs(std::hypot(posicion.obtenerX() + 4.0f, posicion.obtenerY() + 4.0f) - 300.0f) < 0.001f,
             "cada perdigon termina a 300 pixeles");
     }
     escopeta.actualizar(1.24f);
@@ -113,15 +113,15 @@ int main()
         "escopeta adquirida seleccionable");
     const Posicion manoEscopeta = juego.obtenerAnclajeArma(1);
     const float ejeEscopeta = juego._aspectoArmas.obtenerAnguloDesdeMano(
-        manoEscopeta, {manoEscopeta.x + 200.0f, manoEscopeta.y}, 3, false);
+        manoEscopeta, {manoEscopeta.obtenerX() + 200.0f, manoEscopeta.obtenerY()}, 3, false);
     const Posicion bocaEscopeta = juego._aspectoArmas.obtenerPuntaEnMano(
         manoEscopeta, ejeEscopeta, 3);
     for (int indice = 0; indice < 5; ++indice)
     {
         const float angulo = ejeEscopeta - DISPERSION / 2.0f + DISPERSION * indice / 4.0f;
         const float distancia = indice == 2 ? 90.0f : 140.0f;
-        enemigos.push_back(crearObjetivo(bocaEscopeta.x + std::cos(angulo) * distancia - 4.0f,
-                                        bocaEscopeta.y + std::sin(angulo) * distancia - 4.0f, 12, 8.0f));
+        enemigos.push_back(crearObjetivo(bocaEscopeta.obtenerX() + std::cos(angulo) * distancia - 4.0f,
+                                        bocaEscopeta.obtenerY() + std::sin(angulo) * distancia - 4.0f, 12, 8.0f));
     }
     dispararSeleccionada();
     correcto &= comprobar(juego._proyectiles.size() == 5, "Juego genera descarga completa");
@@ -245,18 +245,18 @@ int main()
     mejorado.aplicarBonificacionesArmas();
     mejorado.seleccionarSlotArma(1);
     const Posicion centroMejorado = mejorado.jugador.getPosicion();
-    mejorado._aspectoJugador.orientarHacia(centroMejorado, {centroMejorado.x + 500, centroMejorado.y});
+    mejorado._aspectoJugador.orientarHacia(centroMejorado, {centroMejorado.obtenerX() + 500, centroMejorado.obtenerY()});
     const Posicion manoMejorada = mejorado.obtenerAnclajeArma(1);
     const float ejeMejorado = mejorado._aspectoArmas.obtenerAnguloDesdeMano(manoMejorada,
-        {manoMejorada.x + 500, manoMejorada.y}, 4, false);
+        {manoMejorada.obtenerX() + 500, manoMejorada.obtenerY()}, 4, false);
     const Posicion bocaMejorada = mejorado._aspectoArmas.obtenerPuntaEnMano(manoMejorada, ejeMejorado, 4);
     auto& objetivosMejorados = mejorado._gestorOleadas.obtenerEnemigos();
     for (int indice = 0; indice < 7; ++indice)
     {
         // La fila sigue el eje de la boca actual, independiente de la postura del personaje.
         const float distancia = 80.0f + indice * 60.0f;
-        objetivosMejorados.push_back(crearObjetivo(bocaMejorada.x + std::cos(ejeMejorado) * distancia - 28,
-            bocaMejorada.y + std::sin(ejeMejorado) * distancia - 28, 105));
+        objetivosMejorados.push_back(crearObjetivo(bocaMejorada.obtenerX() + std::cos(ejeMejorado) * distancia - 28,
+            bocaMejorada.obtenerY() + std::sin(ejeMejorado) * distancia - 28, 105));
     }
     mejorado.dispararArma(1);
     mejorado.actualizarProyectiles(0.6f);
@@ -270,14 +270,20 @@ int main()
     juego.ventana.close();
 
     const ArchivoArmas archivo;
-    auto catalogo = archivo.leerCatalogo();
+    std::vector<RegistroArma> catalogo;
+    if (!comprobar(archivo.leerCatalogo(catalogo), "carga registros validos al vector"))
+    {
+        return 1;
+    }
     const std::string ruta = obtenerRutaDatos("Armas.dat");
     correcto &= comprobar(_access(ruta.c_str(), 0) == 0, "carga el catalogo incluido");
-    catalogo[0] = {1, "Pistola de prueba", 42, 3.0f, 450.0f, 7, 0};
-    catalogo[2].eliminado = 1;
+    catalogo[0] = RegistroArma(1, "Pistola de prueba", 42, 3.0f, 450.0f, 7);
+    correcto &= comprobar(!catalogo[0].establecerEliminado(true) && !catalogo[0].estaEliminada(),
+        "la pistola obligatoria rechaza la baja logica");
+    correcto &= comprobar(catalogo[2].establecerEliminado(true), "permite la baja logica de la escopeta");
     std::swap(catalogo[0], catalogo[3]);
     correcto &= comprobar(archivo.guardarCatalogo(catalogo), "guarda catalogo por ID");
-    catalogo[1].idArma = catalogo[0].idArma;
+    catalogo[1] = catalogo[0];
     correcto &= comprobar(!archivo.guardarCatalogo(catalogo), "rechaza IDs duplicados");
 
     Juego personalizado;
@@ -292,8 +298,8 @@ int main()
     auto& estacion = personalizado._estacionMejoras;
     estacion.abrirMenu(inventario, personalizado._generador);
     correcto &= comprobar(estacion.menuAbierto() &&
-        estacion.obtenerOferta(0).idArma != 3 && estacion.obtenerOferta(1).idArma != 3 &&
-        estacion.obtenerOferta(2).idArma != 3 &&
+        estacion.obtenerOferta(0).obtenerIdArma() != 3 && estacion.obtenerOferta(1).obtenerIdArma() != 3 &&
+        estacion.obtenerOferta(2).obtenerIdArma() != 3 &&
         !inventario.aplicarOferta({3, RarezaMejora::Comun, false}),
         "la baja logica excluye el arma de las ofertas tras iniciar otra partida");
     personalizado.ventana.close();
@@ -303,11 +309,11 @@ int main()
         truncado.put('\0');
         correcto &= comprobar(truncado.good(), "prepara un catalogo truncado");
     }
-    correcto &= comprobar(lecturaRechazada(archivo, "Armas.dat", "danado") &&
+    correcto &= comprobar(!archivo.leerCatalogo(catalogo) &&
         std::ifstream(ruta, std::ios::binary | std::ios::ate).tellg() == std::streamoff{1},
         "rechaza el catalogo truncado y conserva el archivo");
     correcto &= comprobar(std::filesystem::remove(ruta) &&
-        lecturaRechazada(archivo, "Armas.dat", "Falta") && !std::filesystem::exists(ruta),
+        !archivo.leerCatalogo(catalogo) && !std::filesystem::exists(ruta),
         "el catalogo es obligatorio y el lector no lo recrea");
 
     std::cout << (correcto ? "Armas nuevas y Armas.dat: pruebas correctas\n" : "Hay fallos\n");

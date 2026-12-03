@@ -80,7 +80,7 @@ void AspectoArmas::dibujar(sf::RenderTarget& destino, Posicion centroJugador,
 void AspectoArmas::dibujar(sf::RenderTarget& destino, Posicion centroJugador,
                          float angulo, int idArma) const
 {
-    if (!std::isfinite(centroJugador.x) || !std::isfinite(centroJugador.y) ||
+    if (!std::isfinite(centroJugador.obtenerX()) || !std::isfinite(centroJugador.obtenerY()) ||
         !std::isfinite(angulo))
     {
         return;
@@ -109,8 +109,8 @@ sf::RectangleShape AspectoArmas::crearFigura(Posicion centroJugador, float angul
     const float alturaPivote = enMano ? ALTURAS_EMPUNADURA[indice] : ALTURAS_BOCA[indice];
     figura.setOrigin({ancho * PIVOTES[indice], alto * alturaPivote});
     const float separacion = enMano ? 0.0f : 8.0f;
-    figura.setPosition({centroJugador.x + std::cos(angulo) * separacion,
-                        centroJugador.y + std::sin(angulo) * separacion});
+    figura.setPosition({centroJugador.obtenerX() + std::cos(angulo) * separacion,
+                        centroJugador.obtenerY() + std::sin(angulo) * separacion});
     figura.setRotation(sf::radians(angulo));
     if (enMano ? reflejada : std::cos(angulo) < 0.0f)
     {
@@ -133,7 +133,7 @@ sf::RectangleShape AspectoArmas::crearFigura(Posicion centroJugador, float angul
 Posicion AspectoArmas::obtenerPunta(Posicion anclaje, float angulo, int idArma) const
 {
     if (idArma < 1 || idArma > 4 || !std::isfinite(angulo) ||
-        !std::isfinite(anclaje.x) || !std::isfinite(anclaje.y))
+        !std::isfinite(anclaje.obtenerX()) || !std::isfinite(anclaje.obtenerY()))
     {
         return anclaje;
     }
@@ -148,7 +148,7 @@ void AspectoArmas::dibujarEnMano(sf::RenderTarget& destino, Posicion mano,
                                 float angulo, int idArma, bool reflejada) const
 {
     if (idArma < 1 || idArma > 4 || !std::isfinite(angulo) ||
-        !std::isfinite(mano.x) || !std::isfinite(mano.y))
+        !std::isfinite(mano.obtenerX()) || !std::isfinite(mano.obtenerY()))
     {
         return;
     }
@@ -158,7 +158,7 @@ void AspectoArmas::dibujarEnMano(sf::RenderTarget& destino, Posicion mano,
 Posicion AspectoArmas::obtenerPuntaEnMano(Posicion mano, float angulo, int idArma, bool reflejada) const
 {
     if (idArma < 1 || idArma > 4 || !std::isfinite(angulo) ||
-        !std::isfinite(mano.x) || !std::isfinite(mano.y))
+        !std::isfinite(mano.obtenerX()) || !std::isfinite(mano.obtenerY()))
     {
         return mano;
     }
@@ -171,8 +171,8 @@ Posicion AspectoArmas::obtenerPuntaEnMano(Posicion mano, float angulo, int idArm
 float AspectoArmas::obtenerAnguloDesdeMano(Posicion mano, Posicion objetivo,
                                          int idArma, bool reflejada) const
 {
-    const float diferenciaX = objetivo.x - mano.x;
-    const float diferenciaY = objetivo.y - mano.y;
+    const float diferenciaX = objetivo.obtenerX() - mano.obtenerX();
+    const float diferenciaY = objetivo.obtenerY() - mano.obtenerY();
     const float distancia = std::hypot(diferenciaX, diferenciaY);
     if (idArma < 1 || idArma > 4 || !std::isfinite(distancia))
     {

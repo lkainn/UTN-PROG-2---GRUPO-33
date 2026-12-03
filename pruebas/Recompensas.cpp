@@ -36,31 +36,31 @@ int main() {
     const Recompensa recompensaBasico = basico.obtenerRecompensa();
 
     const bool correcto =
-        verificar(recompensa.experiencia == 10,
+        verificar(recompensa.obtenerExperiencia() == 10,
                   "experiencia otorgada por el enemigo") &&
-        verificar(recompensa.chatarra == 5,
+        verificar(recompensa.obtenerChatarra() == 5,
                   "chatarra otorgada por el enemigo") &&
-        verificar(formaBasico.ancho == 56.0f && formaBasico.alto == 56.0f,
+        verificar(formaBasico.obtenerAncho() == 56.0f && formaBasico.obtenerAlto() == 56.0f,
                   "dimensiones del enemigo basico") &&
         verificar(basico.obtenerDano() == 10,
                   "dano del enemigo basico") &&
-        verificar(recompensaBasico.experiencia == 5 &&
-                      recompensaBasico.chatarra == 3,
+        verificar(recompensaBasico.obtenerExperiencia() == 5 &&
+                      recompensaBasico.obtenerChatarra() == 3,
                   "recompensa del enemigo basico") &&
-        verificar(formaRapido.ancho == 40.0f && formaRapido.alto == 40.0f,
+        verificar(formaRapido.obtenerAncho() == 40.0f && formaRapido.obtenerAlto() == 40.0f,
                   "dimensiones del enemigo rapido") &&
         verificar(rapido.obtenerDano() == 8,
                   "dano del enemigo rapido") &&
-        verificar(recompensaRapido.experiencia == 7 &&
-                      recompensaRapido.chatarra == 2,
+        verificar(recompensaRapido.obtenerExperiencia() == 7 &&
+                      recompensaRapido.obtenerChatarra() == 2,
                   "recompensa del enemigo rapido") &&
-        verificar(formaResistente.ancho == 72.0f &&
-                      formaResistente.alto == 72.0f,
+        verificar(formaResistente.obtenerAncho() == 72.0f &&
+                      formaResistente.obtenerAlto() == 72.0f,
                   "dimensiones del enemigo resistente") &&
         verificar(resistente.obtenerDano() == 15,
                   "dano del enemigo resistente") &&
-        verificar(recompensaResistente.experiencia == 12 &&
-                      recompensaResistente.chatarra == 6,
+        verificar(recompensaResistente.obtenerExperiencia() == 12 &&
+                      recompensaResistente.obtenerChatarra() == 6,
                   "recompensa del enemigo resistente");
 
     if (correcto) {

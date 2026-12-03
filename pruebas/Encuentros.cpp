@@ -62,12 +62,12 @@ int main()
         const auto& replica = otro.obtenerZonas().at(entrada.first);
         for (std::size_t i = 0; i < zona.size(); ++i)
         {
-            correcto &= comprobar(zona[i].posicion.x == replica[i].posicion.x &&
-                zona[i].posicion.y == replica[i].posicion.y && zona[i].presente == replica[i].presente, "independencia de orden exploracion");
+            correcto &= comprobar(zona[i].posicion.obtenerX() == replica[i].posicion.obtenerX() &&
+                zona[i].posicion.obtenerY() == replica[i].posicion.obtenerY() && zona[i].presente == replica[i].presente, "independencia de orden exploracion");
             for (std::size_t j = i + 1; j < zona.size(); ++j)
             {
-                correcto &= comprobar(std::hypot(zona[i].posicion.x - zona[j].posicion.x,
-                    zona[i].posicion.y - zona[j].posicion.y) >= 200.0f, "separacion objetos");
+                correcto &= comprobar(std::hypot(zona[i].posicion.obtenerX() - zona[j].posicion.obtenerX(),
+                    zona[i].posicion.obtenerY() - zona[j].posicion.obtenerY()) >= 200.0f, "separacion objetos");
             }
         }
     }
@@ -94,12 +94,12 @@ int main()
     correcto &= comprobar(hayCofre, "semilla de prueba tiene cofres");
     ObjetoEncuentro* original = mapa.buscarCercano(posicion, TipoEncuentro::Cofre);
     correcto &= comprobar(original != nullptr &&
-        mapa.buscarCercano({posicion.x + 101.0f, posicion.y}, TipoEncuentro::Cofre) == nullptr,
+        mapa.buscarCercano({posicion.obtenerX() + 101.0f, posicion.obtenerY()}, TipoEncuentro::Cofre) == nullptr,
         "radio de interaccion");
     original->usado = true;
     mapa.generarAlrededor({20000.0f, -20000.0f});
     mapa.generarAlrededor({0.0f, 0.0f});
-    correcto &= comprobar(original->usado && original->posicion.x == posicion.x &&
+    correcto &= comprobar(original->usado && original->posicion.obtenerX() == posicion.obtenerX() &&
         mapa.buscarCercano(posicion, TipoEncuentro::Cofre) == nullptr, "estado y puntero persistentes");
     const auto cantidad = mapa.obtenerZonas().size();
     mapa.generarAlrededor({std::numeric_limits<float>::quiet_NaN(), 0.0f});
@@ -142,9 +142,9 @@ int main()
     juego._encuentros.generarAlrededor(juego.jugador.getPosicion());
     correcto &= comprobar(juego._encuentros.obtenerZonas().size() == 25, "zonas generadas al iniciar");
     const ObjetoEncuentro& visible = *siguiente(juego, TipoEncuentro::Estacion);
-    juego.jugador.setPosicion({visible.posicion.x + 80.0f, visible.posicion.y});
+    juego.jugador.setPosicion({visible.posicion.obtenerX() + 80.0f, visible.posicion.obtenerY()});
     juego._escenario.actualizar(juego.jugador.getPosicion());
-    juego._estacionMejoras.establecerPosicion({visible.posicion.x + 700.0f, visible.posicion.y});
+    juego._estacionMejoras.establecerPosicion({visible.posicion.obtenerX() + 700.0f, visible.posicion.obtenerY()});
     juego.ventana.setView(juego._escenario.obtenerVista());
     juego.ventana.clear(sf::Color::Magenta);
     juego.dibujarEstacionMejoras(visible);
@@ -157,7 +157,7 @@ int main()
         for (int x = -48; x < 48; ++x)
         {
             const sf::Vector2i pixel = juego.ventana.mapCoordsToPixel(
-                {visible.posicion.x + x, visible.posicion.y + y});
+                {visible.posicion.obtenerX() + x, visible.posicion.obtenerY() + y});
             const sf::Color color = imagen.getPixel(
                 {static_cast<unsigned int>(pixel.x), static_cast<unsigned int>(pixel.y)});
             if (color.g > color.r + 30 && color.g > color.b + 30)
@@ -167,7 +167,7 @@ int main()
         }
     }
     const sf::Vector2i posicionAntigua = juego.ventana.mapCoordsToPixel(
-        {visible.posicion.x + 700.0f, visible.posicion.y});
+        {visible.posicion.obtenerX() + 700.0f, visible.posicion.obtenerY()});
     correcto &= comprobar(pixelesPantalla > 5 &&
         imagen.getPixel({static_cast<unsigned int>(posicionAntigua.x),
             static_cast<unsigned int>(posicionAntigua.y)}) == sf::Color::Magenta,
@@ -177,7 +177,7 @@ int main()
     correcto &= comprobar(!cofre->usado && juego._costoCofre == 15, "sin saldo no consume ni aumenta precio");
     juego.jugador.ganarChatarra(1000);
     const Posicion lugar = cofre->posicion;
-    juego.jugador.setPosicion({lugar.x + 101.0f, lugar.y});
+    juego.jugador.setPosicion({lugar.obtenerX() + 101.0f, lugar.obtenerY()});
     juego.intentarAbrirCofre();
     correcto &= comprobar(juego.jugador.getChatarra() == 1000, "lejos no cobra");
     juego.jugador.setPosicion(lugar);
@@ -215,7 +215,7 @@ int main()
         "R reembolsa pendiente conserva mapa y precio");
     juego.jugador.setPosicion(lugar);
     juego.actualizarEncuentros(10000.0f);
-    correcto &= comprobar(cofre->usado && cofre->posicion.x == lugar.x, "ningun temporizador regenera objetos");
+    correcto &= comprobar(cofre->usado && cofre->posicion.obtenerX() == lugar.obtenerX(), "ningun temporizador regenera objetos");
     juego.dibujar();
 
     const int danoAntes = juego.armaPrueba.obtenerDano();

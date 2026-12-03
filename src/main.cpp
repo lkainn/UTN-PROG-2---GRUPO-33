@@ -8,7 +8,10 @@ int main()
     try
     {
         Juego juego;
-        juego.ejecutar();
+        if (!juego.ejecutar())
+        {
+            return 1;
+        }
     }
     catch (const std::runtime_error& error)
     {

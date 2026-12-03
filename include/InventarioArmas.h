@@ -1,9 +1,11 @@
 #pragma once
 
+#include <cstddef>
+
 class ArchivoPartidaEnCurso;
 
-#include <array>
-#include <cstddef>
+const int CANTIDAD_ARMAS_INVENTARIO = 4;
+const int CANTIDAD_SLOTS_INVENTARIO = 2;
 
 enum class RarezaMejora
 {
@@ -13,23 +15,45 @@ enum class RarezaMejora
     Legendaria
 };
 
-struct OfertaArma
+class OfertaArma
 {
-    int idArma = 0;
-    RarezaMejora rareza = RarezaMejora::Comun;
-    bool especial = false;
+public:
+    OfertaArma(int idArma = 0, RarezaMejora rareza = RarezaMejora::Comun,
+                bool especial = false);
+
+    int obtenerIdArma() const;
+    RarezaMejora obtenerRareza() const;
+    const char* obtenerNombreRareza() const;
+    bool esEspecial() const;
     int obtenerPorcentajeDano() const;
     int obtenerPorcentajeCadencia() const;
     bool esValida() const;
     bool transferirEstado(ArchivoPartidaEnCurso& archivo);
+
+private:
+    int obtenerIndiceRareza() const;
+
+    int _idArma;
+    RarezaMejora _rareza;
+    bool _especial;
 };
 
-struct BonificacionesArma
+class BonificacionesArma
 {
-    int porcentajeDano = 0;
-    int porcentajeCadencia = 0;
-    int especiales = 0;
+public:
+    int obtenerPorcentajeDano() const;
+    int obtenerPorcentajeCadencia() const;
+    int obtenerEspeciales() const;
+    bool puedeMejorarEspecial(int idArma) const;
+    bool aplicarOferta(const OfertaArma& oferta);
     bool transferirEstado(ArchivoPartidaEnCurso& archivo);
+
+private:
+    int sumarPorcentajes(int anterior, int aumento) const;
+
+    int _porcentajeDano = 0;
+    int _porcentajeCadencia = 0;
+    int _especiales = 0;
 };
 
 class InventarioArmas
@@ -37,7 +61,7 @@ class InventarioArmas
 public:
     bool transferirEstado(ArchivoPartidaEnCurso& archivo);
     InventarioArmas();
-    explicit InventarioArmas(const std::array<bool, 4>& disponibles);
+    InventarioArmas(bool metralletaDisponible, bool escopetaDisponible, bool canonDisponible);
     void reiniciar();
     int obtenerIdSlot(std::size_t slot) const;
     bool poseeArma(int idArma) const;
@@ -47,10 +71,9 @@ public:
     bool puedeAplicarOferta(const OfertaArma& oferta) const;
     bool aplicarOferta(const OfertaArma& oferta, bool confirmarReemplazo = false);
     BonificacionesArma obtenerBonificaciones(int idArma) const;
-    static const char* obtenerNombreRareza(RarezaMejora rareza);
 
 private:
-    std::array<int, 2> _slots;
-    std::array<BonificacionesArma, 4> _bonificaciones;
-    std::array<bool, 4> _disponibles;
+    int _slots[CANTIDAD_SLOTS_INVENTARIO];
+    BonificacionesArma _bonificaciones[CANTIDAD_ARMAS_INVENTARIO];
+    bool _disponibles[CANTIDAD_ARMAS_INVENTARIO];
 };

@@ -15,6 +15,7 @@
 #include "Minimapa.h"
 #include "Partida.h"
 #include "ArchivoPartidas.h"
+#include "SistemaColisiones.h"
 
 #include <SFML/Graphics.hpp>
 
@@ -29,10 +30,9 @@ class Juego {
 public:
     Juego();
 
-    void ejecutar();
+    bool ejecutar();
 
 private:
-    explicit Juego(const ArchivoArmas::Catalogo& catalogoArmas);
     enum class EstadoJuego
     {
         Menu,
@@ -99,6 +99,7 @@ private:
 
     sf::RenderWindow ventana;
     Escenario _escenario;
+    SistemaColisiones _colisiones;
     EstacionMejoras _estacionMejoras;
     std::mt19937 _generador{std::random_device{}()};
     EncuentroAleatorio _encuentros{_generador()};
@@ -156,6 +157,7 @@ private:
     void actualizarDanoContacto(float segundos);
     void actualizarIndicadoresDanio(float segundos);
     void actualizarRecursos(float segundos);
+    bool obtenerPartesIdEnemigo(const Enemigo& enemigo, int& primeraParte, int& segundaParte) const;
     void actualizarProyectiles(float segundos);
     bool intentarRebote(Proyectil& proyectil, const std::vector<Enemigo>& enemigos);
     void dibujar();

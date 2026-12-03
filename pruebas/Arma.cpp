@@ -32,20 +32,20 @@ int main() {
         arma.intentarDisparar(proyectil, {100.0f, 100.0f},
                               {400.0f, 100.0f}, 100.0f, 8.0f, 4.0f) &&
         proyectil.estaActivo() && proyectil.obtenerDano() == 25 &&
-        proyectil.obtenerPosicion().x == 96.0f &&
-        proyectil.obtenerPosicion().y == 98.0f,
+        proyectil.obtenerPosicion().obtenerX() == 96.0f &&
+        proyectil.obtenerPosicion().obtenerY() == 98.0f,
         "primer disparo inmediato y centrado");
 
     proyectil.actualizar(0.1f);
     correcto &= comprobar(
-        proyectil.obtenerPosicion().x == 106.0f &&
-        proyectil.obtenerPosicion().y == 98.0f,
+        proyectil.obtenerPosicion().obtenerX() == 106.0f &&
+        proyectil.obtenerPosicion().obtenerY() == 98.0f,
         "direccion horizontal hacia el objetivo");
 
     correcto &= comprobar(
         !arma.intentarDisparar(proyectil, {100.0f, 100.0f},
                                {400.0f, 100.0f}, 100.0f, 8.0f, 4.0f) &&
-        proyectil.obtenerPosicion().x == 106.0f,
+        proyectil.obtenerPosicion().obtenerX() == 106.0f,
         "proyectil activo no se sobrescribe");
 
     proyectil.desactivar();
@@ -62,8 +62,8 @@ int main() {
 
     proyectil.actualizar(1.0f);
     correcto &= comprobar(
-        proyectil.obtenerPosicion().x == 156.0f &&
-        proyectil.obtenerPosicion().y == 178.0f,
+        proyectil.obtenerPosicion().obtenerX() == 156.0f &&
+        proyectil.obtenerPosicion().obtenerY() == 178.0f,
         "direccion diagonal normalizada");
 
     proyectil.desactivar();

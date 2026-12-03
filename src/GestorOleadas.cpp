@@ -194,10 +194,8 @@ Posicion GestorOleadas::posicionDeAparicion(Posicion centro) {
     std::uniform_real_distribution<float> angulos(0.0f, VUELTA_COMPLETA);
     const float angulo = angulos(generador);
 
-    Posicion aparicion;
-    aparicion.x = centro.x + std::cos(angulo) * DISTANCIA_APARICION;
-    aparicion.y = centro.y + std::sin(angulo) * DISTANCIA_APARICION;
-    return aparicion;
+    return Posicion(centro.obtenerX() + std::cos(angulo) * DISTANCIA_APARICION,
+                    centro.obtenerY() + std::sin(angulo) * DISTANCIA_APARICION);
 }
 
 // Las variantes se van habilitando con el tiempo: al principio solo basicos,
@@ -252,7 +250,7 @@ void GestorOleadas::generarJefeSiCorresponde(Posicion posicionJugador) {
     }
 
     const Posicion aparicion = posicionDeAparicion(posicionJugador);
-    enemigos.push_back(fabricar(JEFE, aparicion.x, aparicion.y));
+    enemigos.push_back(fabricar(JEFE, aparicion.obtenerX(), aparicion.obtenerY()));
 
     // Se guarda su identificador para reconocerlo despues: el vector se
     // reordena al limpiar muertos, asi que la posicion no sirve como referencia.
@@ -299,7 +297,7 @@ void GestorOleadas::generarSiCorresponde(Posicion posicionJugador, float dt) {
 
     const Posicion aparicion = posicionDeAparicion(posicionJugador);
     enemigos.push_back(
-        fabricar(variantePorAparecer(), aparicion.x, aparicion.y));
+        fabricar(variantePorAparecer(), aparicion.obtenerX(), aparicion.obtenerY()));
 }
 
 void GestorOleadas::moverEnemigos(Posicion posicionJugador, float dt) {
@@ -310,9 +308,8 @@ void GestorOleadas::moverEnemigos(Posicion posicionJugador, float dt) {
         // del jugador. Sin esta correccion perseguiria con su esquina
         // superior izquierda y quedaria siempre corrido medio cuerpo.
         const FormaColision forma = enemigo.obtenerFormaColision();
-        Posicion objetivo;
-        objetivo.x = posicionJugador.x - forma.ancho / 2.0f;
-        objetivo.y = posicionJugador.y - forma.alto / 2.0f;
+        const Posicion objetivo(posicionJugador.obtenerX() - forma.obtenerAncho() / 2.0f,
+                                posicionJugador.obtenerY() - forma.obtenerAlto() / 2.0f);
 
         enemigo.actualizar(objetivo, dt);
     }

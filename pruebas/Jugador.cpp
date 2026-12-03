@@ -35,7 +35,7 @@ int main() {
             jugador.setPosicion({500.0f, 500.0f});
             jugador.moverEnDireccion(static_cast<float>(x), static_cast<float>(y));
             const Posicion posicion = jugador.getPosicion();
-            const float distancia = std::hypot(posicion.x - 500.0f, posicion.y - 500.0f);
+            const float distancia = std::hypot(posicion.obtenerX() - 500.0f, posicion.obtenerY() - 500.0f);
             const float esperada = x == 0 && y == 0 ? 0.0f : jugador.getVelocidad();
             correcto &= verificar(std::abs(distancia - esperada) < 0.0001f,
                                   "cardinales y diagonales tienen igual velocidad; opuestos se cancelan");
@@ -43,7 +43,7 @@ int main() {
     }
     jugador.setPosicion({500, 500});
     jugador.moverEnDireccion(std::numeric_limits<float>::infinity(), 1);
-    correcto &= verificar(jugador.getPosicion().x == 500 && jugador.getPosicion().y == 500,
+    correcto &= verificar(jugador.getPosicion().obtenerX() == 500 && jugador.getPosicion().obtenerY() == 500,
                           "direccion no finita no altera posicion");
 
     jugador.recibirDano(20);
@@ -66,7 +66,7 @@ int main() {
     jugador.setPosicion({-50.0f, -50.0f});
     jugador.actualizar();
     const FormaColision forma = jugador.getFormaColision();
-    correcto &= verificar(forma.x == 0.0f && forma.y == 0.0f,
+    correcto &= verificar(forma.obtenerX() == 0.0f && forma.obtenerY() == 0.0f,
                           "limite superior izquierdo");
 
     jugador.recibirDano(200);

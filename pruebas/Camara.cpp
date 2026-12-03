@@ -40,13 +40,13 @@ int main()
     juego.ventana.setVisible(false);
     correcto &= comprobar(juego._escenario.fondoDisponible(), "suelo disponible");
     FormaColision area = juego._escenario.obtenerAreaVisible();
-    correcto &= comprobar(area.x == 0.0f && area.y == 0.0f &&
-                          area.ancho == 1920.0f && area.alto == 1080.0f,
+    correcto &= comprobar(area.obtenerX() == 0.0f && area.obtenerY() == 0.0f &&
+                          area.obtenerAncho() == 1920.0f && area.obtenerAlto() == 1080.0f,
                           "vista inicial compatible con el escenario anterior");
     juego.jugador.setPosicion({-300.0f, -200.0f});
     juego.jugador.actualizar(false);
-    correcto &= comprobar(juego.jugador.getPosicion().x == -300.0f &&
-                          juego.jugador.getFormaColision().y == -224.0f,
+    correcto &= comprobar(juego.jugador.getPosicion().obtenerX() == -300.0f &&
+                          juego.jugador.getFormaColision().obtenerY() == -224.0f,
                           "jugador libre sincroniza forma en coordenadas negativas");
 
     sf::RenderTexture superficie({1920u, 1080u});
@@ -58,7 +58,7 @@ int main()
     {
         juego._escenario.actualizar(destino);
         const sf::Vector2i centro = juego.ventana.mapCoordsToPixel(
-            {destino.x, destino.y}, juego._escenario.obtenerVista());
+            {destino.obtenerX(), destino.obtenerY()}, juego._escenario.obtenerVista());
         correcto &= comprobar(centro == sf::Vector2i(960, 540), "camara sigue al centro");
         superficie.setView(juego._escenario.obtenerVista());
         superficie.clear(sf::Color::Magenta);
@@ -98,15 +98,15 @@ int main()
     juego._proyectiles.emplace_back(Posicion{20.0f, 20.0f}, 0.0f, 0.0f, 8.0f, 4.0f, 25);
     juego.actualizarProyectiles(0.01f);
     correcto &= comprobar(juego._proyectiles.size() == 1 &&
-                          juego._proyectiles.front().obtenerPosicion().x == 6100.0f,
+                          juego._proyectiles.front().obtenerPosicion().obtenerX() == 6100.0f,
                           "limpieza de proyectiles usa area visible desplazada");
     juego._gestorOleadas.reiniciar();
     juego.actualizarEnemigos(1.5f);
     const Enemigo& aparecido = juego._gestorOleadas.obtenerEnemigos().front();
     const FormaColision forma = aparecido.obtenerFormaColision();
     const float distancia = std::hypot(
-        forma.x + forma.ancho / 2.0f - 7000.0f,
-        forma.y + forma.alto / 2.0f - 4000.0f);
+        forma.obtenerX() + forma.obtenerAncho() / 2.0f - 7000.0f,
+        forma.obtenerY() + forma.obtenerAlto() / 2.0f - 4000.0f);
     correcto &= comprobar(distancia > 400.0f && distancia < 800.0f,
                           "enemigos aparecen respecto al jugador desplazado");    juego.dibujar();
     correcto &= comprobar(juego.ventana.getView().getCenter() ==
@@ -114,12 +114,12 @@ int main()
                           "interfaz restaura vista fija");
     juego.reiniciarPrueba();
     area = juego._escenario.obtenerAreaVisible();
-    correcto &= comprobar(area.x == 0.0f && area.y == 0.0f && juego._proyectiles.empty(),
+    correcto &= comprobar(area.obtenerX() == 0.0f && area.obtenerY() == 0.0f && juego._proyectiles.empty(),
                           "reinicio restaura camara y entidades");
     juego.jugador.setPosicion({-300.0f, -200.0f});
     juego.jugador.actualizar();
-    correcto &= comprobar(juego.jugador.getFormaColision().x == 0.0f &&
-                          juego.jugador.getFormaColision().y == 0.0f,
+    correcto &= comprobar(juego.jugador.getFormaColision().obtenerX() == 0.0f &&
+                          juego.jugador.getFormaColision().obtenerY() == 0.0f,
                           "actualizar por defecto conserva limites del modulo Jugador");
     juego.ventana.close();
     if (correcto)

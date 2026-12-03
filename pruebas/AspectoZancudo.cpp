@@ -108,9 +108,9 @@ int main()
     correcto &= comprobar(aspecto._estados.size() == 2 &&
                           aspecto._estados.at(idMordaza).fase > 0 &&
                           aspecto._estados.at(idZancudo).fase > 0, "horda mixta conserva fases independientes");
-    correcto &= comprobar(std::abs(enemigos[1].obtenerPosicion().x-105.5f) < 0.001f &&
-                          enemigos[1].obtenerFormaColision().ancho == 40 &&
-                          enemigos[1].obtenerFormaColision().alto == 40 &&
+    correcto &= comprobar(std::abs(enemigos[1].obtenerPosicion().obtenerX()-105.5f) < 0.001f &&
+                          enemigos[1].obtenerFormaColision().obtenerAncho() == 40 &&
+                          enemigos[1].obtenerFormaColision().obtenerAlto() == 40 &&
                           enemigos[1].obtenerDano() == 8,
                           "se conservan velocidad 220, colision 40 y dano 8");
     correcto &= comprobar(!iguales(reposo, representar(aspecto, enemigos[1])), "carrera cambia pose");
@@ -123,8 +123,8 @@ int main()
     for (int direccion = 0; direccion < 8; ++direccion)
     {
         const Posicion p = enemigos[1].obtenerPosicion();
-        enemigos[1].actualizar({p.x+movimientos[direccion].x*100,
-                               p.y+movimientos[direccion].y*100}, 0.025f);
+        enemigos[1].actualizar({p.obtenerX()+movimientos[direccion].obtenerX()*100,
+                               p.obtenerY()+movimientos[direccion].obtenerY()*100}, 0.025f);
         aspecto.actualizar(enemigos, lejos, 0.025f);
         correcto &= comprobar(aspecto._estados.at(idZancudo).direccion == direccion,
                               "Zancudo gira en las ocho direcciones");
@@ -195,13 +195,13 @@ int main()
     for (int i = 0; i < 8; ++i)
     {
         const float angulo = i*3.14159265f/4;
-        horda.push_back(crearEnemigo(RAPIDO, jugador.x+std::sin(angulo)*300-20,
-                                    jugador.y+std::cos(angulo)*230-20));
+        horda.push_back(crearEnemigo(RAPIDO, jugador.obtenerX()+std::sin(angulo)*300-20,
+                                    jugador.obtenerY()+std::cos(angulo)*230-20));
     }
     for (int i = 0; i < 4; ++i)
     {
-        horda.push_back(crearEnemigo(BASICO, jugador.x+(i%2 ? 400 : -400)-28,
-                                    jugador.y+(i/2 ? 150 : -150)-28));
+        horda.push_back(crearEnemigo(BASICO, jugador.obtenerX()+(i%2 ? 400 : -400)-28,
+                                    jugador.obtenerY()+(i/2 ? 150 : -150)-28));
     }
     juego._aspectoEnemigos.actualizar(horda, juego.jugador.getFormaColision(), 0.025f);
     juego.relojFotogramas.restart();

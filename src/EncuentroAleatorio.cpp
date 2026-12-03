@@ -18,12 +18,12 @@ EncuentroAleatorio::EncuentroAleatorio(std::uint32_t semilla)
 
 void EncuentroAleatorio::generarAlrededor(Posicion posicion)
 {
-    if (!std::isfinite(posicion.x) || !std::isfinite(posicion.y))
+    if (!std::isfinite(posicion.obtenerX()) || !std::isfinite(posicion.obtenerY()))
     {
         return;
     }
-    const double zonaX = std::floor(posicion.x / TAMANIO_ZONA);
-    const double zonaY = std::floor(posicion.y / TAMANIO_ZONA);
+    const double zonaX = std::floor(posicion.obtenerX() / TAMANIO_ZONA);
+    const double zonaY = std::floor(posicion.obtenerY() / TAMANIO_ZONA);
     const double limite = std::numeric_limits<int>::max() - RADIO_GENERACION - 1;
     if (zonaX < -limite || zonaX > limite || zonaY < -limite || zonaY > limite)
     {
@@ -86,8 +86,8 @@ ObjetoEncuentro* EncuentroAleatorio::buscarCercano(Posicion posicion, TipoEncuen
             {
                 continue;
             }
-            const float distancia = std::hypot(posicion.x - objeto.posicion.x,
-                                               posicion.y - objeto.posicion.y);
+            const float distancia = std::hypot(posicion.obtenerX() - objeto.posicion.obtenerX(),
+                                               posicion.obtenerY() - objeto.posicion.obtenerY());
             if (std::isfinite(distancia) && distancia <= distanciaMinima)
             {
                 encontrado = &objeto;

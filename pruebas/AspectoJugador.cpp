@@ -125,7 +125,7 @@ int main()
     correcto &= comprobar(!iguales(inicial, representar(aspecto, false)), "tinte de muerte");
     correcto &= comprobar(iguales(representar(aspecto, false), representar(aspecto, false, true)), "prioridad de muerte");
     Jugador jugador;
-    correcto &= comprobar(jugador.getFormaColision().ancho == 48 && jugador.getFormaColision().alto == 48, "colision intacta");
+    correcto &= comprobar(jugador.getFormaColision().obtenerAncho() == 48 && jugador.getFormaColision().obtenerAlto() == 48, "colision intacta");
 
     const std::array<Posicion, 8> sentidos{{{0, 1}, {1, 1}, {1, 0}, {1, -1}, {0, -1}, {-1, -1}, {-1, 0}, {-1, 1}}};
     sf::RenderTexture muestra({1280, 650});
@@ -141,31 +141,31 @@ int main()
         sf::Texture textura;
         correcto &= comprobar(textura.loadFromFile(atlas / ("cuerpo_" + std::to_string(direccion) + ".png")), "vista exportada");
         const Posicion sentido = sentidos[direccion];
-        const float norma = std::hypot(sentido.x, sentido.y);
+        const float norma = std::hypot(sentido.obtenerX(), sentido.obtenerY());
         for (int cuadro : {0, 6, 12, 18, 23})
         {
             const float avance = paso * (cuadro + 0.25f) / 24;
             aspecto.reiniciar({0, 0});
-            aspecto.actualizar({sentido.x * avance / norma / 2, sentido.y * avance / norma / 2});
-            aspecto.actualizar({sentido.x * avance / norma, sentido.y * avance / norma});
+            aspecto.actualizar({sentido.obtenerX() * avance / norma / 2, sentido.obtenerY() * avance / norma / 2});
+            aspecto.actualizar({sentido.obtenerX() * avance / norma, sentido.obtenerY() * avance / norma});
             const sf::Image imagen = representar(aspecto);
             correcto &= comprobar(iguales(imagen, esperado(textura, 0, cuadro, origen, escala)), "vista y fase corresponden al atlas sin espejo");
             correcto &= comprobar(iguales(imagen, representar(aspecto)), "pausa no avanza");
             correcto &= comprobar(iguales(imagen, representar(aspecto, true, false, true)), "dedos coinciden con cuerpo y oclusion");
             const Posicion cercana = aspecto.obtenerMano({128, 128}, 0);
             const Posicion lejana = aspecto.obtenerMano({128, 128}, 1);
-            correcto &= comprobar(std::hypot(cercana.x - lejana.x, cercana.y - lejana.y) > 15, "manos distintas");
+            correcto &= comprobar(std::hypot(cercana.obtenerX() - lejana.obtenerX(), cercana.obtenerY() - lejana.obtenerY()) > 15, "manos distintas");
             for (int idArma = 1; idArma <= 4; ++idArma)
             {
                 for (int slot = 0; slot < 2; ++slot)
                 {
                     const Posicion mano = aspecto.obtenerMano({128, 128}, slot);
-                    const Posicion objetivo{mano.x + sentido.x * 160, mano.y + sentido.y * 160};
-                    const bool reflejada = sentido.x < 0;
+                    const Posicion objetivo{mano.obtenerX() + sentido.obtenerX() * 160, mano.obtenerY() + sentido.obtenerY() * 160};
+                    const bool reflejada = sentido.obtenerX() < 0;
                     const float angulo = armas.obtenerAnguloDesdeMano(mano, objetivo, idArma, reflejada);
                     const Posicion boca = armas.obtenerPuntaEnMano(mano, angulo, idArma, reflejada);
-                    const float x = objetivo.x - boca.x;
-                    const float y = objetivo.y - boca.y;
+                    const float x = objetivo.obtenerX() - boca.obtenerX();
+                    const float y = objetivo.obtenerY() - boca.obtenerY();
                     correcto &= comprobar(std::abs(x * std::sin(angulo) - y * std::cos(angulo)) < 0.003f &&
                         x * std::cos(angulo) + y * std::sin(angulo) > 0, "eje desde boca de ambas armas");
                 }
@@ -176,14 +176,14 @@ int main()
             }
         }
         const Posicion centro{160.0f + direccion % 4 * 320, 160.0f + direccion / 4 * 325};
-        const float angulo = std::atan2(sentido.y, sentido.x);
-        armas.dibujarEnMano(muestra, aspecto.obtenerMano(centro, 1), angulo, 2, sentido.x < 0);
+        const float angulo = std::atan2(sentido.obtenerY(), sentido.obtenerX());
+        armas.dibujarEnMano(muestra, aspecto.obtenerMano(centro, 1), angulo, 2, sentido.obtenerX() < 0);
         aspecto.dibujar(muestra, centro, true);
-        armas.dibujarEnMano(muestra, aspecto.obtenerMano(centro, 0), angulo, 1, sentido.x < 0);
+        armas.dibujarEnMano(muestra, aspecto.obtenerMano(centro, 0), angulo, 1, sentido.obtenerX() < 0);
         aspecto.dibujarAgarre(muestra, centro, 0, true);
         aspecto.dibujarAgarre(muestra, centro, 1, true);
         const float avanceFinal = paso * 23.25f / 24;
-        const Posicion parada{sentido.x * avanceFinal / norma, sentido.y * avanceFinal / norma};
+        const Posicion parada{sentido.obtenerX() * avanceFinal / norma, sentido.obtenerY() * avanceFinal / norma};
         aspecto.actualizar(parada);
         aspecto.actualizar(parada);
         correcto &= comprobar(iguales(representar(aspecto), esperado(textura, 1, 0, origen, escala)), "parada conserva vista y pivote");
@@ -228,8 +228,8 @@ int main()
                                "el rig entero gira hacia el objetivo estando quieto");
         const Posicion mano = aspecto.obtenerMano({128, 128}, 0);
         aspecto.orientarHacia({0, 0}, sentidos[direccion]);
-        correcto &= comprobar(aspecto.obtenerMano({128, 128}, 0).x == mano.x &&
-                               aspecto.obtenerMano({128, 128}, 0).y == mano.y,
+        correcto &= comprobar(aspecto.obtenerMano({128, 128}, 0).obtenerX() == mano.obtenerX() &&
+                               aspecto.obtenerMano({128, 128}, 0).obtenerY() == mano.obtenerY(),
                                "apuntado repetido no desplaza la mano");
     }
     {

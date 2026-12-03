@@ -113,7 +113,7 @@ int main()
     correcto &= comprobar(aspecto._estados.size() == 3 && aspecto._estados.at(id).fase > 0,
                           "horda de tres tipos mantiene estados y avanza marcha");
     const FormaColision forma = enemigos[2].obtenerFormaColision();
-    correcto &= comprobar(std::abs(forma.x-101.75f) < .001f && forma.ancho == 72 && forma.alto == 72 &&
+    correcto &= comprobar(std::abs(forma.obtenerX()-101.75f) < .001f && forma.obtenerAncho() == 72 && forma.obtenerAlto() == 72 &&
                           enemigos[2].obtenerDano() == 15, "velocidad 70, colision 72 y dano 15 conservados");
     correcto &= comprobar(!iguales(reposo, representar(aspecto, enemigos[2])), "marcha cambia la pose de Yunque");
     const std::array<Posicion, 8> movimientos{{{0, 1}, {1, 1}, {1, 0}, {1, -1},
@@ -121,8 +121,8 @@ int main()
     for (int direccion = 0; direccion < 8; ++direccion)
     {
         const Posicion p = enemigos[2].obtenerPosicion();
-        enemigos[2].actualizar({p.x+movimientos[direccion].x*100,
-                               p.y+movimientos[direccion].y*100}, .025f);
+        enemigos[2].actualizar({p.obtenerX()+movimientos[direccion].obtenerX()*100,
+                               p.obtenerY()+movimientos[direccion].obtenerY()*100}, .025f);
         aspecto.actualizar(enemigos, lejos, .025f);
         correcto &= comprobar(aspecto._estados.at(id).direccion == direccion, "ocho vistas de Yunque");
     }
@@ -176,15 +176,15 @@ int main()
     for (int i = 0; i < 8; ++i)
     {
         const float angulo = i*3.14159265f/4;
-        horda.push_back(crearEnemigo(RESISTENTE, jugador.x+std::sin(angulo)*310-36,
-                                    jugador.y+std::cos(angulo)*235-36));
+        horda.push_back(crearEnemigo(RESISTENTE, jugador.obtenerX()+std::sin(angulo)*310-36,
+                                    jugador.obtenerY()+std::cos(angulo)*235-36));
     }
     for (int i = 0; i < 4; ++i)
     {
         const bool rapido = i/2 == 0;
         const float mitad = rapido ? 20.f : 28.f;
         horda.push_back(crearEnemigo(rapido ? RAPIDO : BASICO,
-            jugador.x+(i%2 ? 460 : -460)-mitad, jugador.y+(rapido ? -110 : 150)-mitad));
+            jugador.obtenerX()+(i%2 ? 460 : -460)-mitad, jugador.obtenerY()+(rapido ? -110 : 150)-mitad));
     }
     juego._aspectoEnemigos.actualizar(horda, juego.jugador.getFormaColision(), .025f);
     juego.relojFotogramas.restart();

@@ -1,12 +1,25 @@
 #include "Proyectil.h"
+
 #include "ArchivoPartidaEnCurso.h"
 
+#include <cfloat>
 #include <cmath>
-#include <algorithm>
 
-float Proyectil::obtenerAngulo() const
+const int MAXIMO_ENEMIGOS_IMPACTADOS = 64;
+
+ImpactoProyectil::ImpactoProyectil(int primeraParte, int segundaParte)
+    : _primeraParte(primeraParte), _segundaParte(segundaParte)
 {
-    return std::atan2(_velocidadY, _velocidadX);
+}
+
+bool ImpactoProyectil::coincideCon(int primeraParte, int segundaParte) const
+{
+    return _primeraParte == primeraParte && _segundaParte == segundaParte;
+}
+
+bool ImpactoProyectil::transferirEstado(ArchivoPartidaEnCurso& archivo)
+{
+    return archivo(_primeraParte, _segundaParte);
 }
 
 Proyectil::Proyectil(Posicion posicion, float velocidadX, float velocidadY,
@@ -15,35 +28,113 @@ Proyectil::Proyectil(Posicion posicion, float velocidadX, float velocidadY,
     : _posicion(posicion),
       _velocidadX(velocidadX),
       _velocidadY(velocidadY),
-      _ancho(std::isfinite(ancho) && ancho > 0.0f ? ancho : 0.0f),
-      _alto(std::isfinite(alto) && alto > 0.0f ? alto : 0.0f),
+      _ancho(ancho),
+      _alto(alto),
       _dano(dano),
-      _activo(std::isfinite(posicion.x) && std::isfinite(posicion.y) &&
-              std::isfinite(velocidadX) && std::isfinite(velocidadY) &&
-              _ancho > 0.0f && _alto > 0.0f),
-      _idArma(idArma >= 0 ? idArma : 0),
-      _impactosRestantes(std::clamp(maximoImpactos, 1, 6)),
-      _enemigosImpactados{} {
+      _activo(false),
+      _idArma(idArma),
+      _impactosRestantes(maximoImpactos)
+{
+    if (!esFinito(_ancho) || _ancho <= 0.0f)
+    {
+        _ancho = 0.0f;
+    }
+    if (!esFinito(_alto) || _alto <= 0.0f)
+    {
+        _alto = 0.0f;
+    }
+    if (_idArma < 0)
+    {
+        _idArma = 0;
+    }
+    if (_impactosRestantes < 1)
+    {
+        _impactosRestantes = 1;
+    }
+    else if (_impactosRestantes > 6)
+    {
+        _impactosRestantes = 6;
+    }
+
+    _activo = esFinito(_posicion.obtenerX()) && esFinito(_posicion.obtenerY()) &&
+              esFinito(_velocidadX) && esFinito(_velocidadY) &&
+              _ancho > 0.0f && _alto > 0.0f;
+}
+
+void Proyectil::actualizar(float segundos)
+{
+    if (!_activo || !esFinito(segundos) || segundos <= 0.0f)
+    {
+        return;
+    }
+
+    const float paso = obtenerVelocidad() * segundos;
+    if (!esFinito(paso))
+    {
+        desactivar();
+        return;
+    }
+    if (paso <= 0.0f)
+    {
+        return;
+    }
+
+    float fraccion = 1.0f;
+    if (_alcanceLimitado)
+    {
+        if (paso >= _distanciaRestante)
+        {
+            fraccion = _distanciaRestante / paso;
+            _distanciaRestante = 0.0f;
+            desactivar();
+        }
+        else
+        {
+            _distanciaRestante -= paso;
+        }
+    }
+
+    _posicion.desplazar(_velocidadX * segundos * fraccion, _velocidadY * segundos * fraccion);
+}
+
+void Proyectil::limitarAlcance(float alcance)
+{
+    if (!esFinito(alcance) || alcance <= 0.0f)
+    {
+        desactivar();
+        return;
+    }
+
+    _alcanceLimitado = true;
+    _distanciaRestante = alcance;
+}
+
+void Proyectil::desactivar()
+{
+    _activo = false;
 }
 
 void Proyectil::desviar(float angulo)
 {
-    if (!_activo || !std::isfinite(angulo))
+    if (!_activo || !esFinito(angulo))
     {
         return;
     }
+
     const float direccion = obtenerAngulo() + angulo;
     const float velocidad = obtenerVelocidad();
     _velocidadX = std::cos(direccion) * velocidad;
     _velocidadY = std::sin(direccion) * velocidad;
 }
 
-bool Proyectil::registrarImpacto(std::uint64_t idEnemigo)
+bool Proyectil::registrarImpacto(int primeraParte, int segundaParte)
 {
-    if (!_activo || idEnemigo == 0 || yaImpacto(idEnemigo))
+    if (!_activo || (primeraParte == 0 && segundaParte == 0) || yaImpacto(primeraParte, segundaParte) ||
+        _enemigosImpactados.size() == MAXIMO_ENEMIGOS_IMPACTADOS)
     {
         return false;
     }
+
     if (!_trayectoRebote)
     {
         --_impactosRestantes;
@@ -55,14 +146,35 @@ bool Proyectil::registrarImpacto(std::uint64_t idEnemigo)
     }
     if (_activo)
     {
-        _enemigosImpactados.push_back(idEnemigo);
+        _enemigosImpactados.push_back(ImpactoProyectil(primeraParte, segundaParte));
     }
     return true;
 }
 
+bool Proyectil::yaImpacto(int primeraParte, int segundaParte) const
+{
+    for (std::size_t i = 0; i < _enemigosImpactados.size(); ++i)
+    {
+        if (_enemigosImpactados[i].coincideCon(primeraParte, segundaParte))
+        {
+            return true;
+        }
+    }
+    return false;
+}
+
 void Proyectil::configurarRebotes(int cantidad)
 {
-    _rebotesRestantes = std::clamp(cantidad, 0, 3);
+    if (cantidad < 0)
+    {
+        cantidad = 0;
+    }
+    else if (cantidad > 3)
+    {
+        cantidad = 3;
+    }
+
+    _rebotesRestantes = cantidad;
 }
 
 bool Proyectil::puedeRebotar() const
@@ -70,25 +182,26 @@ bool Proyectil::puedeRebotar() const
     return _activo && _rebotesRestantes > 0;
 }
 
-bool Proyectil::yaImpacto(std::uint64_t idEnemigo) const
-{
-    return std::find(_enemigosImpactados.begin(), _enemigosImpactados.end(), idEnemigo) !=
-        _enemigosImpactados.end();
-}
-
 bool Proyectil::rebotarHacia(Posicion objetivo)
 {
-    const float dx = objetivo.x - _posicion.x;
-    const float dy = objetivo.y - _posicion.y;
-    const float distancia = std::hypot(dx, dy);
+    const float dx = objetivo.obtenerX() - _posicion.obtenerX();
+    const float dy = objetivo.obtenerY() - _posicion.obtenerY();
+    const double x = dx;
+    const double y = dy;
+    const float distancia = std::sqrt(x * x + y * y);
     const float velocidad = obtenerVelocidad();
-    if (!puedeRebotar() || !std::isfinite(distancia) || distancia <= 0.0f || velocidad <= 0.0f)
+    if (!puedeRebotar() || !esFinito(distancia) || distancia <= 0.0f || velocidad <= 0.0f)
     {
         return false;
     }
+
     _velocidadX = dx / distancia * velocidad;
     _velocidadY = dy / distancia * velocidad;
-    _dano = std::max(1, static_cast<int>(_dano * 0.70f));
+    _dano = _dano * 0.70f;
+    if (_dano < 1)
+    {
+        _dano = 1;
+    }
     --_rebotesRestantes;
     _trayectoRebote = true;
     return true;
@@ -102,6 +215,11 @@ void Proyectil::terminarImpacto()
     }
 }
 
+bool Proyectil::tieneAlcanceLimitado() const
+{
+    return _alcanceLimitado;
+}
+
 float Proyectil::obtenerDistanciaRestante() const
 {
     return _distanciaRestante;
@@ -109,7 +227,14 @@ float Proyectil::obtenerDistanciaRestante() const
 
 float Proyectil::obtenerVelocidad() const
 {
-    return std::hypot(_velocidadX, _velocidadY);
+    const double x = _velocidadX;
+    const double y = _velocidadY;
+    return std::sqrt(x * x + y * y);
+}
+
+float Proyectil::obtenerAngulo() const
+{
+    return std::atan2(_velocidadY, _velocidadX);
 }
 
 int Proyectil::obtenerIdArma() const
@@ -117,76 +242,51 @@ int Proyectil::obtenerIdArma() const
     return _idArma;
 }
 
-void Proyectil::actualizar(float segundos) {
-    if (!_activo || !std::isfinite(segundos) || segundos <= 0.0f) {
-        return;
-    }
-
-    const float paso = std::hypot(_velocidadX, _velocidadY) * segundos;
-    if (!std::isfinite(paso))
-    {
-        desactivar();
-        return;
-    }
-    if (paso <= 0.0f)
-    {
-        return;
-    }
-    const float fraccion = std::min(1.0f, _distanciaRestante / paso);
-    _posicion.x += _velocidadX * segundos * fraccion;
-    _posicion.y += _velocidadY * segundos * fraccion;
-    _distanciaRestante = std::max(0.0f, _distanciaRestante - paso);
-    if (_distanciaRestante <= 0.0f)
-    {
-        desactivar();
-    }
-}
-
-void Proyectil::limitarAlcance(float alcance)
+Posicion Proyectil::obtenerPosicion() const
 {
-    if (!std::isfinite(alcance) || alcance <= 0.0f)
-    {
-        desactivar();
-        return;
-    }
-    _distanciaRestante = alcance;
-}
-
-void Proyectil::desactivar() {
-    _activo = false;
-}
-
-Posicion Proyectil::obtenerPosicion() const {
     return _posicion;
 }
 
-FormaColision Proyectil::obtenerFormaColision() const {
-    return {_posicion.x, _posicion.y, _ancho, _alto};
+FormaColision Proyectil::obtenerFormaColision() const
+{
+    return {_posicion.obtenerX(), _posicion.obtenerY(), _ancho, _alto};
 }
 
-int Proyectil::obtenerDano() const {
+int Proyectil::obtenerDano() const
+{
     return _dano;
 }
 
-bool Proyectil::estaActivo() const {
+bool Proyectil::estaActivo() const
+{
     return _activo;
+}
+
+bool Proyectil::esFinito(float valor) const
+{
+    return valor >= -FLT_MAX && valor <= FLT_MAX;
 }
 
 bool Proyectil::transferirEstado(ArchivoPartidaEnCurso& archivo)
 {
-    bool tieneAlcance = std::isfinite(_distanciaRestante);
-    float distancia = tieneAlcance ? _distanciaRestante : 0.0f;
     if (!archivo(_posicion, _velocidadX, _velocidadY, _ancho, _alto, _dano, _activo,
-                 _idArma, _impactosRestantes, _rebotesRestantes, _trayectoRebote, tieneAlcance, distancia) ||
-        !archivo.lista(_enemigosImpactados, 64) || _ancho <= 0.0f || _alto <= 0.0f ||
-        _dano < 0 || _idArma < 0 || _idArma > 4 || _impactosRestantes < 0 ||
-        _impactosRestantes > 6 || _rebotesRestantes < 0 || distancia < 0.0f)
+                 _idArma, _impactosRestantes, _rebotesRestantes, _trayectoRebote,
+                 _alcanceLimitado, _distanciaRestante) ||
+        _ancho <= 0.0f || _alto <= 0.0f || _dano < 0 || _idArma < 0 || _idArma > 4 ||
+        _impactosRestantes < 0 || _impactosRestantes > 6 || _rebotesRestantes < 0 ||
+        _distanciaRestante < 0.0f)
     {
         return false;
     }
-    if (archivo.leyendo())
+
+    if (sizeof(int) != 4 || !archivo.lista(_enemigosImpactados, MAXIMO_ENEMIGOS_IMPACTADOS))
     {
-        _distanciaRestante = tieneAlcance ? distancia : std::numeric_limits<float>::infinity();
+        return false;
+    }
+
+    if (!_alcanceLimitado)
+    {
+        _distanciaRestante = 0.0f;
     }
     return true;
 }

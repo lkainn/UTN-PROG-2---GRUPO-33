@@ -46,8 +46,8 @@ void Escenario::dibujar(sf::RenderTarget& destino) const
 {
     const FormaColision area = obtenerAreaVisible();
     const sf::Vector2f tamanio = _fondo.getSize();
-    const float inicioX = std::floor(area.x / tamanio.x) * tamanio.x;
-    const float inicioY = std::floor(area.y / tamanio.y) * tamanio.y;
+    const float inicioX = std::floor(area.obtenerX() / tamanio.x) * tamanio.x;
+    const float inicioY = std::floor(area.obtenerY() / tamanio.y) * tamanio.y;
     // Copiar la figura es seguro mientras la textura propietaria siga viva.
     sf::RectangleShape baldosa = _fondo;
     for (int fila = 0; fila < 2; ++fila)
@@ -63,9 +63,9 @@ void Escenario::dibujar(sf::RenderTarget& destino) const
 
 void Escenario::actualizar(Posicion posicionJugador)
 {
-    if (std::isfinite(posicionJugador.x) && std::isfinite(posicionJugador.y))
+    if (std::isfinite(posicionJugador.obtenerX()) && std::isfinite(posicionJugador.obtenerY()))
     {
-        _vista.setCenter({posicionJugador.x, posicionJugador.y});
+        _vista.setCenter({posicionJugador.obtenerX(), posicionJugador.obtenerY()});
     }
 }
 

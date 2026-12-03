@@ -82,8 +82,8 @@ int main()
     }
     correcto &= comprobar(altoVisible > anchoVisible && anchoVisible > 0,
         "textura vertical gira y conserva centro");
-    correcto &= comprobar(vertical.obtenerFormaColision().ancho == 28.0f &&
-        vertical.obtenerDano() == 25 && vertical.obtenerPosicion().x == 50.0f,
+    correcto &= comprobar(vertical.obtenerFormaColision().obtenerAncho() == 28.0f &&
+        vertical.obtenerDano() == 25 && vertical.obtenerPosicion().obtenerX() == 50.0f,
         "dibujo no modifica datos de combate");
     destino.clear(sf::Color::Transparent);
     sinArchivos.dibujar(destino, horizontal);
@@ -145,8 +145,8 @@ int main()
                 }
                 correcto &= comprobar(visibles > 0 && diferentes > 0,
                     "proyectil nuevo usa textura y gira en lugar del respaldo");
-                correcto &= comprobar(bala.obtenerFormaColision().ancho == ancho &&
-                    bala.obtenerFormaColision().alto == alto && bala.obtenerIdArma() == fila + 1,
+                correcto &= comprobar(bala.obtenerFormaColision().obtenerAncho() == ancho &&
+                    bala.obtenerFormaColision().obtenerAlto() == alto && bala.obtenerIdArma() == fila + 1,
                     "render conserva dimensiones e identidad del nuevo proyectil");
             }
         }

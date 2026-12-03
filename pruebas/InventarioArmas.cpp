@@ -26,8 +26,8 @@ bool comprobar(bool condicion, const char* caso)
 
 bool iguales(const OfertaArma& primera, const OfertaArma& segunda)
 {
-    return primera.idArma == segunda.idArma && primera.rareza == segunda.rareza &&
-        primera.especial == segunda.especial;
+    return primera.obtenerIdArma() == segunda.obtenerIdArma() && primera.obtenerRareza() == segunda.obtenerRareza() &&
+        primera.esEspecial() == segunda.esEspecial();
 }
 }
 
@@ -42,20 +42,20 @@ int main()
         !inventario.aplicarOferta({2, RarezaMejora::Comun, true}) &&
         !inventario.aplicarOferta({2, RarezaMejora::Legendaria, false}), "ofertas invalidas no mutan inventario");
     correcto &= comprobar(inventario.aplicarOferta({1, RarezaMejora::Comun, false}) &&
-        inventario.obtenerBonificaciones(1).porcentajeDano == 5, "mejora pistola sin ocupar slot");
+        inventario.obtenerBonificaciones(1).obtenerPorcentajeDano() == 5, "mejora pistola sin ocupar slot");
     correcto &= comprobar(inventario.aplicarOferta({2, RarezaMejora::Legendaria, true}) &&
-        inventario.obtenerIdSlot(1) == 2 && inventario.obtenerBonificaciones(2).porcentajeDano == 25 &&
-        inventario.obtenerBonificaciones(2).porcentajeCadencia == 18 &&
-        inventario.obtenerBonificaciones(2).especiales == 1, "adquisicion incluye beneficios legendarios");
+        inventario.obtenerIdSlot(1) == 2 && inventario.obtenerBonificaciones(2).obtenerPorcentajeDano() == 25 &&
+        inventario.obtenerBonificaciones(2).obtenerPorcentajeCadencia() == 18 &&
+        inventario.obtenerBonificaciones(2).obtenerEspeciales() == 1, "adquisicion incluye beneficios legendarios");
     correcto &= comprobar(inventario.aplicarOferta({2, RarezaMejora::Rara, true}) &&
-        inventario.obtenerBonificaciones(2).porcentajeDano == 35 &&
-        inventario.obtenerBonificaciones(2).porcentajeCadencia == 18, "especial raro sustituye cadencia y suma sobre base");
+        inventario.obtenerBonificaciones(2).obtenerPorcentajeDano() == 35 &&
+        inventario.obtenerBonificaciones(2).obtenerPorcentajeCadencia() == 18, "especial raro sustituye cadencia y suma sobre base");
     correcto &= comprobar(!inventario.aplicarOferta({3, RarezaMejora::Epica, true}) &&
         inventario.obtenerIdSlot(0) == 1 && inventario.obtenerIdSlot(1) == 2 &&
-        inventario.obtenerBonificaciones(3).especiales == 0, "reemplazo requiere confirmar y no aplica parcialmente");
+        inventario.obtenerBonificaciones(3).obtenerEspeciales() == 0, "reemplazo requiere confirmar y no aplica parcialmente");
     correcto &= comprobar(inventario.aplicarOferta({3, RarezaMejora::Epica, true}, true) &&
         inventario.obtenerIdSlot(0) == 3 && inventario.obtenerIdSlot(1) == 2 &&
-        inventario.obtenerBonificaciones(1).porcentajeDano == 0 && !inventario.poseeArma(1),
+        inventario.obtenerBonificaciones(1).obtenerPorcentajeDano() == 0 && !inventario.poseeArma(1),
         "solo reemplaza pistola y descarta sus bonos");
     correcto &= comprobar(!inventario.puedeRecibirArma(1) && !inventario.puedeRecibirArma(4) &&
         !inventario.aplicarOferta({4, RarezaMejora::Comun, false}, true) &&
@@ -110,11 +110,11 @@ int main()
     for (int indice = 0; indice < 100000; ++indice)
     {
         const OfertaArma oferta = estacion.generarOferta(1, inicial, generador);
-        ++frecuencias[static_cast<std::size_t>(oferta.rareza)];
-        especiales[static_cast<std::size_t>(oferta.rareza)] += oferta.especial ? 1 : 0;
+        ++frecuencias[static_cast<std::size_t>(oferta.obtenerRareza())];
+        especiales[static_cast<std::size_t>(oferta.obtenerRareza())] += oferta.esEspecial() ? 1 : 0;
         correcto &= comprobar(oferta.esValida(), "sorteo solo produce ofertas validas");
         const OfertaArma agotada = estacion.generarOferta(4, energia, generador);
-        correcto &= comprobar(agotada.rareza != RarezaMejora::Legendaria && !agotada.especial,
+        correcto &= comprobar(agotada.obtenerRareza() != RarezaMejora::Legendaria && !agotada.esEspecial(),
             "especial agotado excluye legendarias y especiales vacios");
     }
     const std::array<float, 4> esperadas{{0.60f, 0.25f, 0.12f, 0.03f}};

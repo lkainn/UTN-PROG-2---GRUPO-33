@@ -15,7 +15,7 @@ if not exist "bin\Debug" mkdir "bin\Debug"
 
 "%COMPILADOR%" -std=c++17 -Wall -Wextra ^
     -Iinclude -I"%SFML%\include" ^
-    pruebas\Jugador.cpp src\Jugador.cpp src\ArchivoJugadores.cpp src\ArchivoMejoras.cpp ^
+    pruebas\Jugador.cpp src\TiposCompartidos.cpp src\Jugador.cpp src\ArchivoJugadores.cpp src\ArchivoMejoras.cpp ^
     -L"%SFML%\lib" ^
     -lsfml-graphics-d -lsfml-window-d -lsfml-system-d ^
     -o bin\Debug\PruebaJugador.exe

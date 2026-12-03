@@ -60,9 +60,9 @@ int main()
     if (juego._proyectiles.size() == 2)
     {
         correcto &= comprobar(
-            juego._proyectiles.front().obtenerPosicion().x == posicionPrimero.x &&
-            juego._proyectiles.front().obtenerPosicion().y == posicionPrimero.y &&
-            juego._proyectiles.back().obtenerPosicion().x != posicionPrimero.x,
+            juego._proyectiles.front().obtenerPosicion().obtenerX() == posicionPrimero.obtenerX() &&
+            juego._proyectiles.front().obtenerPosicion().obtenerY() == posicionPrimero.obtenerY() &&
+            juego._proyectiles.back().obtenerPosicion().obtenerX() != posicionPrimero.obtenerX(),
             "nuevo disparo conserva el anterior y nace en la boca del arma");
     }
     juego.dibujar();
@@ -99,7 +99,7 @@ int main()
     juego._proyectiles.emplace_back(Posicion{20.0f, 20.0f}, 100.0f, 0.0f, 8.0f, 4.0f, 25);
     juego.actualizarProyectiles(0.1f);
     correcto &= comprobar(juego._proyectiles.size() == 1 &&
-                          juego._proyectiles.front().obtenerPosicion().x == 30.0f,
+                          juego._proyectiles.front().obtenerPosicion().obtenerX() == 30.0f,
                           "limpieza fuera de pantalla conserva disparo activo");
     juego._proyectiles.front().desactivar();
     juego.actualizarProyectiles(0.1f);
@@ -124,14 +124,14 @@ int main()
     correcto &= comprobar(juego._proyectiles.size() == 2 &&
                           juego._proyectiles.front().obtenerDano() == 25 &&
                           juego._proyectiles.back().obtenerDano() == 6 &&
-                          juego._proyectiles.back().obtenerFormaColision().ancho == 14.0f &&
-                          juego._proyectiles.back().obtenerFormaColision().alto == 6.0f,
+                          juego._proyectiles.back().obtenerFormaColision().obtenerAncho() == 14.0f &&
+                          juego._proyectiles.back().obtenerFormaColision().obtenerAlto() == 6.0f,
                           "ambas armas conservan sus disparos y dimensiones");
     juego.seleccionarArmaPrueba(Juego::TipoArmaPrueba::Pistola);
     juego.actualizarDisparoAutomatico();
     correcto &= comprobar(juego._proyectiles.size() == 2, "alternar no reinicia cooldown de pistola");
     juego.dibujar();
-    correcto &= comprobar(juego._aspectoProyectiles.texturaDisponible(true) && juego._proyectiles.back().obtenerFormaColision().ancho == 14.0f,
+    correcto &= comprobar(juego._aspectoProyectiles.texturaDisponible(true) && juego._proyectiles.back().obtenerFormaColision().obtenerAncho() == 14.0f,
                           "metralleta conserva textura disponible y dimensiones al elegir pistola");
     juego._inventarioArmas.aplicarOferta({2, RarezaMejora::Comun, false});
     juego.seleccionarArmaPrueba(Juego::TipoArmaPrueba::Metralleta);
@@ -146,10 +146,10 @@ int main()
     juego.actualizarDisparoAutomatico();
     correcto &= comprobar(juego._proyectiles.size() == 5 &&
                           juego._proyectiles[3].obtenerDano() == 25 &&
-                          juego._proyectiles[3].obtenerFormaColision().ancho == 28.0f,
+                          juego._proyectiles[3].obtenerFormaColision().obtenerAncho() == 28.0f,
                           "pistola recupera cooldown estando inactiva y conserva su formato");
     juego.dibujar();
-    correcto &= comprobar(juego._aspectoProyectiles.texturaDisponible(false) && juego._proyectiles.front().obtenerFormaColision().ancho == 28.0f,
+    correcto &= comprobar(juego._aspectoProyectiles.texturaDisponible(false) && juego._proyectiles.front().obtenerFormaColision().obtenerAncho() == 28.0f,
                           "pistola conserva textura disponible y dimensiones despues de metralleta");
     juego._inventarioArmas.aplicarOferta({2, RarezaMejora::Comun, false});
     juego.seleccionarArmaPrueba(Juego::TipoArmaPrueba::Metralleta);
@@ -188,7 +188,7 @@ int main()
     juego.actualizarArmas(0.125f);
     juego.actualizarDisparoAutomatico();
     correcto &= comprobar(juego._proyectiles.size() == 1 &&
-                          juego._proyectiles.front().obtenerPosicion().x == origenMetralleta.x,
+                          juego._proyectiles.front().obtenerPosicion().obtenerX() == origenMetralleta.obtenerX(),
                           "siguiente disparo nace en el mismo origen");
     avanzarDisparoCorto();
     correcto &= comprobar(!juego._gestorOleadas.obtenerEnemigos()[0].estaVivo() && juego.recursosSuelo.size() == 2,

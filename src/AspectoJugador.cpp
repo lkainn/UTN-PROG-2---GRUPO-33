@@ -104,16 +104,19 @@ bool AspectoJugador::cargarAtlasDesde(const std::string& carpeta)
                 }
                 for (ManoAtlas& mano : poses[clip][direccion][cuadro])
                 {
-                    if (!(archivo >> mano.palma.x >> mano.palma.y
+                    float palmaX = 0.0f;
+                    float palmaY = 0.0f;
+                    if (!(archivo >> palmaX >> palmaY
                           >> mano.recorteDedos.x >> mano.recorteDedos.y) ||
-                        !std::isfinite(mano.palma.x) || !std::isfinite(mano.palma.y) ||
-                        mano.palma.x < 0.0f || mano.palma.x > 192.0f ||
-                        mano.palma.y < 0.0f || mano.palma.y > 192.0f ||
+                        !std::isfinite(palmaX) || !std::isfinite(palmaY) ||
+                        palmaX < 0.0f || palmaX > 192.0f ||
+                        palmaY < 0.0f || palmaY > 192.0f ||
                         mano.recorteDedos.x < 0 || mano.recorteDedos.x > 191 ||
                         mano.recorteDedos.y < 0 || mano.recorteDedos.y > 191)
                     {
                         return false;
                     }
+                    mano.palma = Posicion(palmaX, palmaY);
                 }
             }
         }
@@ -155,7 +158,7 @@ void AspectoJugador::actualizarAtlas(Posicion posicion)
     _enMovimiento = false;
     _ultimoMovimiento = {};
     _avanceUltimo = 0.0f;
-    if (!std::isfinite(posicion.x) || !std::isfinite(posicion.y))
+    if (!std::isfinite(posicion.obtenerX()) || !std::isfinite(posicion.obtenerY()))
     {
         _tienePosicion = false;
         _distanciaCiclo = 0.0f;
@@ -163,8 +166,8 @@ void AspectoJugador::actualizarAtlas(Posicion posicion)
     }
     if (_tienePosicion)
     {
-        const float x = posicion.x - _posicionAnterior.x;
-        const float y = posicion.y - _posicionAnterior.y;
+        const float x = posicion.obtenerX() - _posicionAnterior.obtenerX();
+        const float y = posicion.obtenerY() - _posicionAnterior.obtenerY();
         const float distancia = std::hypot(x, y);
         if (std::isfinite(distancia) && distancia >= 0.001f && distancia <= 128.0f)
         {
@@ -190,8 +193,8 @@ void AspectoJugador::actualizarAtlas(Posicion posicion)
 
 void AspectoJugador::orientarHacia(Posicion origen, Posicion objetivo)
 {
-    const float x = objetivo.x - origen.x;
-    const float y = objetivo.y - origen.y;
+    const float x = objetivo.obtenerX() - origen.obtenerX();
+    const float y = objetivo.obtenerY() - origen.obtenerY();
     const float distancia = std::hypot(x, y);
     if (!std::isfinite(distancia) || distancia < 0.001f)
     {
@@ -208,7 +211,7 @@ void AspectoJugador::orientarHacia(Posicion origen, Posicion objetivo)
         angulo += 2.0f * PI;
     }
     _direccionAtlas = static_cast<int>(std::floor(angulo / (PI / 4.0f) + 0.5f)) % 8;
-    if (_ultimoMovimiento.x * x + _ultimoMovimiento.y * y < 0.0f)
+    if (_ultimoMovimiento.obtenerX() * x + _ultimoMovimiento.obtenerY() * y < 0.0f)
     {
         // Al retroceder, recorrer el ciclo al reves sin reiniciar su fase.
         _distanciaCiclo = std::fmod(_distanciaCiclo - 2.0f * _avanceUltimo, _largoPasoAtlas);
@@ -249,7 +252,7 @@ void AspectoJugador::dibujarAtlas(sf::RenderTarget& destino, Posicion posicion,
         sf::IntRect({(cuadro % 6) * 192, (clip * 4 + cuadro / 6) * 192}, {192, 192}));
     figura.setOrigin(_origenAtlas);
     figura.setScale({_escalaAtlas, _escalaAtlas});
-    figura.setPosition({posicion.x, posicion.y});
+    figura.setPosition({posicion.obtenerX(), posicion.obtenerY()});
     figura.setColor(color);
     destino.draw(figura);
 }
@@ -308,7 +311,7 @@ void AspectoJugador::actualizar(Posicion posicion)
         actualizarAtlas(posicion);
         return;
     }
-    if (!std::isfinite(posicion.x) || !std::isfinite(posicion.y))
+    if (!std::isfinite(posicion.obtenerX()) || !std::isfinite(posicion.obtenerY()))
     {
         _tienePosicion = false;
         _distanciaCiclo = 0.0f;
@@ -317,8 +320,8 @@ void AspectoJugador::actualizar(Posicion posicion)
     }
     if (_tienePosicion)
     {
-        const float desplazamientoX = posicion.x - _posicionAnterior.x;
-        const float desplazamientoY = posicion.y - _posicionAnterior.y;
+        const float desplazamientoX = posicion.obtenerX() - _posicionAnterior.obtenerX();
+        const float desplazamientoY = posicion.obtenerY() - _posicionAnterior.obtenerY();
         const float distancia = std::hypot(desplazamientoX, desplazamientoY);
         if (!std::isfinite(distancia) || distancia > 128.0f || distancia < 0.001f)
         {
@@ -353,7 +356,7 @@ void AspectoJugador::reiniciar(Posicion posicion)
 void AspectoJugador::dibujar(sf::RenderTarget& destino, Posicion posicion,
                             bool vivo, bool herido) const
 {
-    if (!std::isfinite(posicion.x) || !std::isfinite(posicion.y))
+    if (!std::isfinite(posicion.obtenerX()) || !std::isfinite(posicion.obtenerY()))
     {
         return;
     }
@@ -385,7 +388,7 @@ void AspectoJugador::dibujar(sf::RenderTarget& destino, Posicion posicion,
     }
     sf::RectangleShape figura(tamanio);
     figura.setOrigin({tamanio.x / 2.0f, tamanio.y / 2.0f});
-    figura.setPosition({posicion.x, posicion.y});
+    figura.setPosition({posicion.obtenerX(), posicion.obtenerY()});
     if (_disponible)
     {
         figura.setTexture(&_textura);
@@ -407,7 +410,7 @@ sf::Transform AspectoJugador::obtenerTransformacionCuerpo(Posicion posicion, boo
     const float amplitud = vivo ? _amplitudMovimiento : 0.0f;
     const float escala = ALTO_PERSONAJE / _recorte.size.y;
     sf::Transform raiz;
-    raiz.translate({posicion.x, posicion.y});
+    raiz.translate({posicion.obtenerX(), posicion.obtenerY()});
     raiz.scale({_miraIzquierda ? -escala : escala, escala});
     raiz.translate({-_recorte.position.x - _recorte.size.x / 2.0f,
                     -_recorte.position.y - _recorte.size.y / 2.0f});
@@ -435,21 +438,21 @@ sf::Transform AspectoJugador::obtenerTransformacionBrazo(Posicion posicion, std:
 
 Posicion AspectoJugador::obtenerMano(Posicion posicion, std::size_t slot, bool vivo) const
 {
-    if (slot > 1 || !std::isfinite(posicion.x) || !std::isfinite(posicion.y))
+    if (slot > 1 || !std::isfinite(posicion.obtenerX()) || !std::isfinite(posicion.obtenerY()))
     {
         return posicion;
     }
     if (_usaAtlas)
     {
         const Posicion mano = _posesAtlas[obtenerClipAtlas(vivo)][_direccionAtlas][obtenerCuadroAtlas(vivo)][slot].palma;
-        return {posicion.x + (mano.x - _origenAtlas.x) * _escalaAtlas,
-                posicion.y + (mano.y - _origenAtlas.y) * _escalaAtlas};
+        return {posicion.obtenerX() + (mano.obtenerX() - _origenAtlas.x) * _escalaAtlas,
+                posicion.obtenerY() + (mano.obtenerY() - _origenAtlas.y) * _escalaAtlas};
     }
     if (!_disponible || _textura.getSize() != sf::Vector2u(1216, 1293))
     {
         const float alto = _disponible ? ALTO_PERSONAJE : 48.0f;
         const float lado = (slot == 0 ? -1.0f : 1.0f) * (_miraIzquierda ? -1.0f : 1.0f);
-        return {posicion.x + lado * alto * 0.36f, posicion.y + alto * 0.24f};
+        return {posicion.obtenerX() + lado * alto * 0.36f, posicion.obtenerY() + alto * 0.24f};
     }
     const sf::Vector2f mano = obtenerTransformacionBrazo(posicion, slot, true, vivo)
         .transformPoint(PALMAS[slot]);
@@ -460,7 +463,7 @@ void AspectoJugador::dibujarAgarre(sf::RenderTarget& destino, Posicion posicion,
                                   std::size_t slot, bool vivo, bool herido) const
 {
     if (slot > 1 || !_disponible ||
-        !std::isfinite(posicion.x) || !std::isfinite(posicion.y))
+        !std::isfinite(posicion.obtenerX()) || !std::isfinite(posicion.obtenerY()))
     {
         return;
     }
@@ -473,8 +476,8 @@ void AspectoJugador::dibujarAgarre(sf::RenderTarget& destino, Posicion posicion,
         const sf::Vector2i recorte = _posesAtlas[clip][_direccionAtlas][cuadro][slot].recorteDedos;
         sf::Sprite figura(_dedosAtlas[_direccionAtlas], sf::IntRect(
             {(static_cast<int>(slot) * 6 + cuadro % 6) * 32, (clip * 4 + cuadro / 6) * 32}, {32, 32}));
-        figura.setPosition({posicion.x + (recorte.x - _origenAtlas.x) * _escalaAtlas,
-                            posicion.y + (recorte.y - _origenAtlas.y) * _escalaAtlas});
+        figura.setPosition({posicion.obtenerX() + (recorte.x - _origenAtlas.x) * _escalaAtlas,
+                            posicion.obtenerY() + (recorte.y - _origenAtlas.y) * _escalaAtlas});
         figura.setScale({_escalaAtlas, _escalaAtlas});
         figura.setColor(color);
         destino.draw(figura);

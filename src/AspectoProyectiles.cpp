@@ -72,12 +72,12 @@ void AspectoProyectiles::dibujar(sf::RenderTarget& destino, const Proyectil& pro
     const FormaColision forma = proyectil.obtenerFormaColision();
     const int idArma = proyectil.obtenerIdArma();
     const bool metralleta = idArma == 2 ||
-        (idArma == 0 && forma.ancho == 14.0f && forma.alto == 6.0f);
+        (idArma == 0 && forma.obtenerAncho() == 14.0f && forma.obtenerAlto() == 6.0f);
     const std::size_t indice = idArma >= 1 && idArma <= 4 ?
         static_cast<std::size_t>(idArma - 1) : (metralleta ? 1 : 0);
-    sf::RectangleShape figura({forma.ancho, forma.alto});
-    figura.setOrigin({forma.ancho / 2.0f, forma.alto / 2.0f});
-    figura.setPosition({forma.x + forma.ancho / 2.0f, forma.y + forma.alto / 2.0f});
+    sf::RectangleShape figura({forma.obtenerAncho(), forma.obtenerAlto()});
+    figura.setOrigin({forma.obtenerAncho() / 2.0f, forma.obtenerAlto() / 2.0f});
+    figura.setPosition({forma.obtenerX() + forma.obtenerAncho() / 2.0f, forma.obtenerY() + forma.obtenerAlto() / 2.0f});
     figura.setRotation(sf::radians(proyectil.obtenerAngulo()));
     if (_disponibles[indice])
     {

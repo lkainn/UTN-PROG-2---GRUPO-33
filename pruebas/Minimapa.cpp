@@ -64,11 +64,11 @@ bool probarIconosYBordes()
 
     const Posicion jugador{100.0f, -200.0f};
     std::vector<Enemigo> enemigos{
-        Enemigo(1, jugador.x + 1776.0f, jugador.y - 24.0f, 48, 48, 0, 100, 1, "Basico", 1, 1),
-        Enemigo(4, jugador.x + 6000.0f, jugador.y + 6000.0f, 120, 120, 0, 3000, 1, "Jefe", 1, 1)
+        Enemigo(1, jugador.obtenerX() + 1776.0f, jugador.obtenerY() - 24.0f, 48, 48, 0, 100, 1, "Basico", 1, 1),
+        Enemigo(4, jugador.obtenerX() + 6000.0f, jugador.obtenerY() + 6000.0f, 120, 120, 0, 3000, 1, "Jefe", 1, 1)
     };
-    const std::vector<Posicion> cofres{{jugador.x - 1800.0f, jugador.y}};
-    const std::vector<Posicion> estaciones{{jugador.x, jugador.y - 1800.0f}};
+    const std::vector<Posicion> cofres{{jugador.obtenerX() - 1800.0f, jugador.obtenerY()}};
+    const std::vector<Posicion> estaciones{{jugador.obtenerX(), jugador.obtenerY() - 1800.0f}};
     const sf::Color exterior(14, 25, 39);
     sf::RenderTexture superficie({640u, 640u});
     const auto dibujar = [&]
@@ -92,9 +92,9 @@ bool probarIconosYBordes()
         }
     }
     correcto &= comprobar(dentroDelRadar, "jefe lejano, enemigos y objetos quedan dentro del panel");
-    enemigos.emplace_back(2, jugador.x - 6000.0f, jugador.y, 40, 40, 0, 100, 1, "Lejano", 1, 1);
+    enemigos.emplace_back(2, jugador.obtenerX() - 6000.0f, jugador.obtenerY(), 40, 40, 0, 100, 1, "Lejano", 1, 1);
     correcto &= comprobar(mismasImagenes(imagen, dibujar()), "enemigo comun fuera de alcance no aparece");
-    enemigos.back() = Enemigo(2, jugador.x - 120.0f, jugador.y, 40, 40, 0, 0, 1, "Muerto", 1, 1);
+    enemigos.back() = Enemigo(2, jugador.obtenerX() - 120.0f, jugador.obtenerY(), 40, 40, 0, 0, 1, "Muerto", 1, 1);
     correcto &= comprobar(mismasImagenes(imagen, dibujar()), "enemigo muerto no aparece");
     correcto &= comprobar(imagen.saveToFile(obtenerCarpetaSalidasPrueba() + "/minimapa_bordes.png"),
                           "captura del minimapa con marcas en los bordes");
@@ -129,7 +129,7 @@ bool probarIntegracion()
     {
         return false;
     }
-    juego.jugador.setPosicion({cofre->posicion.x + 250.0f, cofre->posicion.y});
+    juego.jugador.setPosicion({cofre->posicion.obtenerX() + 250.0f, cofre->posicion.obtenerY()});
     juego._escenario.actualizar(juego.jugador.getPosicion());
     juego._gestorOleadas.actualizar(juego.jugador.getPosicion(), 20.0f);
     const sf::Image antes = dibujarRadar(juego);

@@ -83,6 +83,7 @@
 		<Unit filename="src/Jugador.cpp" />
 		<Unit filename="src/Proyectil.cpp" />
 		<Unit filename="src/SistemaColisiones.cpp" />
+		<Unit filename="src/TiposCompartidos.cpp" />
 		<Unit filename="src/main.cpp" />
         <Unit filename="include/ArchivoJugadores.h" />
         <Unit filename="include/ArchivoMejoras.h" />

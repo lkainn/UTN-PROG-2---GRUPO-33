@@ -28,9 +28,9 @@ bool comprobar(bool condicion, const char* caso)
 bool coincideEstadisticas(Enemigo enemigo, int vida, int dano, float velocidad)
 {
     const Posicion origen = enemigo.obtenerPosicion();
-    enemigo.actualizar({origen.x + 1000.0f, origen.y}, 1.0f);
+    enemigo.actualizar({origen.obtenerX() + 1000.0f, origen.obtenerY()}, 1.0f);
     const bool avanceCorrecto =
-        std::abs(enemigo.obtenerPosicion().x - origen.x - velocidad) < 0.001f;
+        std::abs(enemigo.obtenerPosicion().obtenerX() - origen.obtenerX() - velocidad) < 0.001f;
     enemigo.recibirDanio(vida - 1);
     const bool quedaUnPunto = enemigo.estaVivo();
     enemigo.recibirDanio(1);

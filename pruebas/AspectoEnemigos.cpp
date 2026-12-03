@@ -78,7 +78,7 @@ int main()
     const FormaColision lejos{1000, 1000, 48, 48};
     aspecto.actualizar(enemigos, lejos, 0.025f);
     const FormaColision forma = enemigos[0].obtenerFormaColision();
-    correcto &= comprobar(forma.ancho == 56 && forma.alto == 56, "colision original 56 por 56");
+    correcto &= comprobar(forma.obtenerAncho() == 56 && forma.obtenerAlto() == 56, "colision original 56 por 56");
     const sf::Image reposo = representar(aspecto, enemigos[0]);
     enemigos[0].actualizar({1000, 100}, 0.025f);
     aspecto.actualizar(enemigos, lejos, 0.025f);
@@ -101,8 +101,8 @@ int main()
     for (int direccion = 0; direccion < 8; ++direccion)
     {
         const Posicion p = enemigos[0].obtenerPosicion();
-        enemigos[0].actualizar({p.x + movimientos[direccion].x * 100,
-                               p.y + movimientos[direccion].y * 100}, 0.025f);
+        enemigos[0].actualizar({p.obtenerX() + movimientos[direccion].obtenerX() * 100,
+                               p.obtenerY() + movimientos[direccion].obtenerY() * 100}, 0.025f);
         aspecto.actualizar(enemigos, lejos, 0.025f);
         correcto &= comprobar(aspecto._estados.at(id).direccion == direccion,
                               "ocho orientaciones reales al desplazarse");
@@ -188,8 +188,8 @@ int main()
     for (int i = 0; i < 8; ++i)
     {
         const float angulo = i*3.14159265f/4;
-        horda.push_back(crearEnemigo(BASICO, jugador.x+std::sin(angulo)*230-28,
-                                    jugador.y+std::cos(angulo)*190-28));
+        horda.push_back(crearEnemigo(BASICO, jugador.obtenerX()+std::sin(angulo)*230-28,
+                                    jugador.obtenerY()+std::cos(angulo)*190-28));
     }
     juego._aspectoEnemigos.actualizar(horda, juego.jugador.getFormaColision(), 0.025f);
     juego.relojFotogramas.restart();

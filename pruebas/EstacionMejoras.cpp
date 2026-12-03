@@ -49,8 +49,8 @@ bool mismasOfertas(const std::array<OfertaArma, 3>& antes, const EstacionMejoras
     for (std::size_t indice = 0; indice < 3; ++indice)
     {
         const OfertaArma actual = estacion.obtenerOferta(indice);
-        if (antes[indice].idArma != actual.idArma || antes[indice].rareza != actual.rareza ||
-            antes[indice].especial != actual.especial)
+        if (antes[indice].obtenerIdArma() != actual.obtenerIdArma() || antes[indice].obtenerRareza() != actual.obtenerRareza() ||
+            antes[indice].esEspecial() != actual.esEspecial())
         {
             return false;
         }
@@ -91,7 +91,7 @@ int main()
         "slot vacio y arma no adquirida no se pueden seleccionar");
     irAEstacion(juego);
     const Posicion estacion = juego.jugador.getPosicion();
-    juego.jugador.setPosicion({estacion.x + 101.0f, estacion.y});
+    juego.jugador.setPosicion({estacion.obtenerX() + 101.0f, estacion.obtenerY()});
     juego.jugador.ganarChatarra(500);
     juego.intentarComprarMejora();
     correcto &= comprobar(juego.jugador.getChatarra() == 500 &&
@@ -114,7 +114,7 @@ int main()
     juego.actualizar();
     juego.actualizarDisparoAutomatico();
     correcto &= comprobar(juego._proyectiles.size() == 1 &&
-        juego._proyectiles.front().obtenerPosicion().x == 500.0f &&
+        juego._proyectiles.front().obtenerPosicion().obtenerX() == 500.0f &&
         juego._gestorOleadas.tiempoDePartida() == tiempoAntes, "menu pausa simulacion y disparos");
     juego.elegirMejoraEstacion(3);
     correcto &= comprobar(juego._estacionMejoras.menuAbierto() &&
@@ -171,7 +171,7 @@ int main()
     juego.intentarComprarMejora();
     for (std::size_t indice = 0; indice < 3; ++indice)
     {
-        const int idArma = juego._estacionMejoras.obtenerOferta(indice).idArma;
+        const int idArma = juego._estacionMejoras.obtenerOferta(indice).obtenerIdArma();
         correcto &= comprobar(idArma == 2 || idArma == 3, "slots fijos solo ofrecen armas poseidas");
     }
     juego._estacionMejoras._ofertas[2] = {2, RarezaMejora::Rara, false};

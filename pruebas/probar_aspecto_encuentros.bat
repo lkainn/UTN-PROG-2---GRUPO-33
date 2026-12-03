@@ -7,7 +7,7 @@ if not exist "%COMPILADOR%" exit /b 1
 if not exist "bin\Debug" mkdir "bin\Debug"
 "%COMPILADOR%" -std=c++17 -Wall -Wextra ^
     -Iinclude -I"%SFML%\include" ^
-    pruebas\AspectoEncuentros.cpp src\AspectoEncuentros.cpp ^
+    pruebas\AspectoEncuentros.cpp src\TiposCompartidos.cpp src\AspectoEncuentros.cpp ^
     -L"%SFML%\lib" -lsfml-graphics-d -lsfml-window-d -lsfml-system-d ^
     -o bin\Debug\PruebaAspectoEncuentros.exe
 if errorlevel 1 exit /b 1

@@ -1,73 +1,240 @@
 #include "InventarioArmas.h"
+
 #include "ArchivoPartidaEnCurso.h"
 
-#include <algorithm>
-#include <limits>
+#include <climits>
 
-namespace
+OfertaArma::OfertaArma(int idArma, RarezaMejora rareza, bool especial)
+    : _idArma(idArma), _rareza(rareza), _especial(especial)
 {
-int sumarPorcentajes(int anterior, int aumento)
-{
-    return static_cast<int>(std::min(static_cast<long long>(anterior) + aumento,
-        static_cast<long long>(std::numeric_limits<int>::max())));
 }
+
+int OfertaArma::obtenerIdArma() const
+{
+    return _idArma;
+}
+
+RarezaMejora OfertaArma::obtenerRareza() const
+{
+    return _rareza;
+}
+
+const char* OfertaArma::obtenerNombreRareza() const
+{
+    switch (_rareza)
+    {
+    case RarezaMejora::Comun:
+        return "Comun";
+    case RarezaMejora::Rara:
+        return "Rara";
+    case RarezaMejora::Epica:
+        return "Epica";
+    case RarezaMejora::Legendaria:
+        return "Legendaria";
+    default:
+        return "Invalida";
+    }
+}
+
+bool OfertaArma::esEspecial() const
+{
+    return _especial;
+}
+
+int OfertaArma::obtenerIndiceRareza() const
+{
+    switch (_rareza)
+    {
+    case RarezaMejora::Comun:
+        return 0;
+    case RarezaMejora::Rara:
+        return 1;
+    case RarezaMejora::Epica:
+        return 2;
+    case RarezaMejora::Legendaria:
+        return 3;
+    default:
+        return -1;
+    }
 }
 
 bool OfertaArma::esValida() const
 {
-    const int indiceRareza = static_cast<int>(rareza);
-    return idArma >= 1 && idArma <= 4 && indiceRareza >= 0 && indiceRareza <= 3 &&
-        !(rareza == RarezaMejora::Comun && especial) &&
-        !(rareza == RarezaMejora::Legendaria && !especial);
+    if (_idArma < 1 || _idArma > CANTIDAD_ARMAS_INVENTARIO || obtenerIndiceRareza() < 0)
+    {
+        return false;
+    }
+    if (_rareza == RarezaMejora::Comun)
+    {
+        return !_especial;
+    }
+    if (_rareza == RarezaMejora::Legendaria)
+    {
+        return _especial;
+    }
+    return true;
 }
 
 int OfertaArma::obtenerPorcentajeDano() const
 {
-    constexpr std::array<int, 4> PORCENTAJES{{5, 10, 18, 25}};
-    return esValida() ? PORCENTAJES[static_cast<std::size_t>(rareza)] : 0;
+    const int PORCENTAJES[] = {5, 10, 18, 25};
+    if (!esValida())
+    {
+        return 0;
+    }
+    return PORCENTAJES[obtenerIndiceRareza()];
 }
 
 int OfertaArma::obtenerPorcentajeCadencia() const
 {
-    constexpr std::array<int, 4> PORCENTAJES{{4, 8, 12, 18}};
-    if (!esValida() || (especial && rareza != RarezaMejora::Legendaria))
+    const int PORCENTAJES[] = {4, 8, 12, 18};
+    if (!esValida() || (_especial && _rareza != RarezaMejora::Legendaria))
     {
         return 0;
     }
-    return PORCENTAJES[static_cast<std::size_t>(rareza)];
+    return PORCENTAJES[obtenerIndiceRareza()];
+}
+
+bool OfertaArma::transferirEstado(ArchivoPartidaEnCurso& archivo)
+{
+    OfertaArma oferta = *this;
+    if (!archivo(oferta._idArma, oferta._rareza, oferta._especial))
+    {
+        return false;
+    }
+
+    const bool vacia = oferta._idArma == 0 && oferta._rareza == RarezaMejora::Comun && !oferta._especial;
+    if (!vacia && !oferta.esValida())
+    {
+        return false;
+    }
+    if (archivo.leyendo())
+    {
+        *this = oferta;
+    }
+    return true;
+}
+
+int BonificacionesArma::obtenerPorcentajeDano() const
+{
+    return _porcentajeDano;
+}
+
+int BonificacionesArma::obtenerPorcentajeCadencia() const
+{
+    return _porcentajeCadencia;
+}
+
+int BonificacionesArma::obtenerEspeciales() const
+{
+    return _especiales;
+}
+
+bool BonificacionesArma::puedeMejorarEspecial(int idArma) const
+{
+    if (idArma < 1 || idArma > CANTIDAD_ARMAS_INVENTARIO)
+    {
+        return false;
+    }
+    if (idArma == 4)
+    {
+        return _especiales < 3;
+    }
+    return _especiales < 4;
+}
+
+int BonificacionesArma::sumarPorcentajes(int anterior, int aumento) const
+{
+    if (anterior > INT_MAX - aumento)
+    {
+        return INT_MAX;
+    }
+    return anterior + aumento;
+}
+
+bool BonificacionesArma::aplicarOferta(const OfertaArma& oferta)
+{
+    if (!oferta.esValida() ||
+        (oferta.esEspecial() && !puedeMejorarEspecial(oferta.obtenerIdArma())))
+    {
+        return false;
+    }
+
+    _porcentajeDano = sumarPorcentajes(_porcentajeDano, oferta.obtenerPorcentajeDano());
+    _porcentajeCadencia = sumarPorcentajes(_porcentajeCadencia, oferta.obtenerPorcentajeCadencia());
+    if (oferta.esEspecial())
+    {
+        ++_especiales;
+    }
+    return true;
+}
+
+bool BonificacionesArma::transferirEstado(ArchivoPartidaEnCurso& archivo)
+{
+    BonificacionesArma bonos = *this;
+    if (!archivo(bonos._porcentajeDano, bonos._porcentajeCadencia, bonos._especiales) ||
+        bonos._porcentajeDano < 0 || bonos._porcentajeCadencia < 0 ||
+        bonos._especiales < 0 || bonos._especiales > 4)
+    {
+        return false;
+    }
+
+    if (archivo.leyendo())
+    {
+        *this = bonos;
+    }
+    return true;
 }
 
 InventarioArmas::InventarioArmas()
-    : InventarioArmas(std::array<bool, 4>{{true, true, true, true}})
+    : InventarioArmas(true, true, true)
 {
 }
 
-InventarioArmas::InventarioArmas(const std::array<bool, 4>& disponibles)
-    : _slots{{1, 0}}, _bonificaciones{}, _disponibles(disponibles)
+InventarioArmas::InventarioArmas(bool metralletaDisponible, bool escopetaDisponible, bool canonDisponible)
+    : _slots{1, 0}, _bonificaciones{},
+      _disponibles{true, metralletaDisponible, escopetaDisponible, canonDisponible}
 {
-    _disponibles[0] = true;
 }
 
 void InventarioArmas::reiniciar()
 {
-    _slots = {{1, 0}};
-    _bonificaciones = {};
+    _slots[0] = 1;
+    _slots[1] = 0;
+    for (int i = 0; i < CANTIDAD_ARMAS_INVENTARIO; ++i)
+    {
+        _bonificaciones[i] = BonificacionesArma();
+    }
 }
 
 int InventarioArmas::obtenerIdSlot(std::size_t slot) const
 {
-    return slot < _slots.size() ? _slots[slot] : 0;
+    if (slot >= CANTIDAD_SLOTS_INVENTARIO)
+    {
+        return 0;
+    }
+    return _slots[slot];
 }
 
 bool InventarioArmas::poseeArma(int idArma) const
 {
-    return idArma >= 1 && idArma <= 4 &&
-        std::find(_slots.begin(), _slots.end(), idArma) != _slots.end();
+    if (idArma < 1 || idArma > CANTIDAD_ARMAS_INVENTARIO)
+    {
+        return false;
+    }
+    for (int i = 0; i < CANTIDAD_SLOTS_INVENTARIO; ++i)
+    {
+        if (_slots[i] == idArma)
+        {
+            return true;
+        }
+    }
+    return false;
 }
 
 bool InventarioArmas::puedeRecibirArma(int idArma) const
 {
-    if (idArma < 1 || idArma > 4 || !_disponibles[idArma - 1])
+    if (idArma < 1 || idArma > CANTIDAD_ARMAS_INVENTARIO || !_disponibles[idArma - 1])
     {
         return false;
     }
@@ -86,81 +253,93 @@ bool InventarioArmas::reemplazaPistola(int idArma) const
 
 bool InventarioArmas::puedeMejorarEspecial(int idArma) const
 {
-    if (!puedeRecibirArma(idArma))
-    {
-        return false;
-    }
-    return _bonificaciones[idArma - 1].especiales < (idArma == 4 ? 3 : 4);
+    return puedeRecibirArma(idArma) && _bonificaciones[idArma - 1].puedeMejorarEspecial(idArma);
 }
 
 bool InventarioArmas::puedeAplicarOferta(const OfertaArma& oferta) const
 {
-    return oferta.esValida() && puedeRecibirArma(oferta.idArma) &&
-        (!oferta.especial || puedeMejorarEspecial(oferta.idArma));
+    const int idArma = oferta.obtenerIdArma();
+    return oferta.esValida() && puedeRecibirArma(idArma) &&
+        (!oferta.esEspecial() || _bonificaciones[idArma - 1].puedeMejorarEspecial(idArma));
 }
 
 bool InventarioArmas::aplicarOferta(const OfertaArma& oferta, bool confirmarReemplazo)
 {
-    if (!puedeAplicarOferta(oferta) ||
-        (reemplazaPistola(oferta.idArma) && !confirmarReemplazo))
+    const int idArma = oferta.obtenerIdArma();
+    if (!puedeRecibirArma(idArma) ||
+        (reemplazaPistola(idArma) && !confirmarReemplazo))
     {
         return false;
     }
-    if (!poseeArma(oferta.idArma))
+    if (!_bonificaciones[idArma - 1].aplicarOferta(oferta))
+    {
+        return false;
+    }
+
+    if (!poseeArma(idArma))
     {
         if (_slots[1] == 0)
         {
-            _slots[1] = oferta.idArma;
+            _slots[1] = idArma;
         }
         else
         {
-            _slots[0] = oferta.idArma;
-            _bonificaciones[0] = {};
+            _slots[0] = idArma;
+            _bonificaciones[0] = BonificacionesArma();
         }
-    }
-    BonificacionesArma& bonos = _bonificaciones[oferta.idArma - 1];
-    bonos.porcentajeDano = sumarPorcentajes(bonos.porcentajeDano, oferta.obtenerPorcentajeDano());
-    bonos.porcentajeCadencia = sumarPorcentajes(bonos.porcentajeCadencia, oferta.obtenerPorcentajeCadencia());
-    if (oferta.especial)
-    {
-        ++bonos.especiales;
     }
     return true;
 }
 
 BonificacionesArma InventarioArmas::obtenerBonificaciones(int idArma) const
 {
-    return idArma >= 1 && idArma <= 4 ? _bonificaciones[idArma - 1] : BonificacionesArma{};
-}
-
-const char* InventarioArmas::obtenerNombreRareza(RarezaMejora rareza)
-{
-    constexpr std::array<const char*, 4> NOMBRES{{"Comun", "Rara", "Epica", "Legendaria"}};
-    const int indice = static_cast<int>(rareza);
-    return indice >= 0 && indice <= 3 ? NOMBRES[indice] : "Invalida";
-}
-
-bool OfertaArma::transferirEstado(ArchivoPartidaEnCurso& archivo)
-{
-    return archivo(idArma, rareza, especial) &&
-        ((idArma == 0 && rareza == RarezaMejora::Comun && !especial) || esValida());
-}
-
-bool BonificacionesArma::transferirEstado(ArchivoPartidaEnCurso& archivo)
-{
-    return archivo(porcentajeDano, porcentajeCadencia, especiales) &&
-        porcentajeDano >= 0 && porcentajeCadencia >= 0 && especiales >= 0 && especiales <= 4;
+    if (idArma < 1 || idArma > CANTIDAD_ARMAS_INVENTARIO)
+    {
+        return BonificacionesArma();
+    }
+    return _bonificaciones[idArma - 1];
 }
 
 bool InventarioArmas::transferirEstado(ArchivoPartidaEnCurso& archivo)
 {
-    if (!archivo(_slots, _bonificaciones))
+    int primero = _slots[0];
+    int segundo = _slots[1];
+    if (!archivo(primero, segundo))
     {
         return false;
     }
-    const int primero = _slots[0];
-    const int segundo = _slots[1];
-    return primero >= 1 && primero <= 4 && _disponibles[primero - 1] &&
-        segundo >= 0 && segundo <= 4 && segundo != 1 && primero != segundo &&
-        (segundo == 0 ? primero == 1 : _disponibles[segundo - 1]);
+
+    BonificacionesArma bonificaciones[CANTIDAD_ARMAS_INVENTARIO];
+    for (int i = 0; i < CANTIDAD_ARMAS_INVENTARIO; ++i)
+    {
+        bonificaciones[i] = _bonificaciones[i];
+        if (!bonificaciones[i].transferirEstado(archivo))
+        {
+            return false;
+        }
+    }
+    if (primero < 1 || primero > CANTIDAD_ARMAS_INVENTARIO || !_disponibles[primero - 1] ||
+        segundo < 0 || segundo > CANTIDAD_ARMAS_INVENTARIO || segundo == 1 || primero == segundo)
+    {
+        return false;
+    }
+    if (segundo == 0 && primero != 1)
+    {
+        return false;
+    }
+    if (segundo != 0 && !_disponibles[segundo - 1])
+    {
+        return false;
+    }
+
+    if (archivo.leyendo())
+    {
+        _slots[0] = primero;
+        _slots[1] = segundo;
+        for (int i = 0; i < CANTIDAD_ARMAS_INVENTARIO; ++i)
+        {
+            _bonificaciones[i] = bonificaciones[i];
+        }
+    }
+    return true;
 }

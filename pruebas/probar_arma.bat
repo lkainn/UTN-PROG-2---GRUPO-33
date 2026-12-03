@@ -11,7 +11,7 @@ if not exist "%COMPILADOR%" (
 if not exist "bin\Debug" mkdir "bin\Debug"
 
 "%COMPILADOR%" -std=c++17 -Wall -Wextra -Iinclude ^
-    pruebas\Arma.cpp src\Arma.cpp src\Proyectil.cpp ^
+    pruebas\Arma.cpp src\TiposCompartidos.cpp src\Arma.cpp src\Proyectil.cpp ^
     -o bin\Debug\PruebaArma.exe
 
 if errorlevel 1 exit /b 1

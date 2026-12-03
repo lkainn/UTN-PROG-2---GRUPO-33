@@ -108,7 +108,7 @@ int main()
             const Posicion centro{80.0f + direccion * 160.0f, 80.0f + fila * 140.0f};
             sf::RectangleShape jugador({48.0f, 48.0f});
             jugador.setOrigin({24.0f, 24.0f});
-            jugador.setPosition({centro.x, centro.y});
+            jugador.setPosition({centro.obtenerX(), centro.obtenerY()});
             jugador.setFillColor(sf::Color(50, 200, 50));
             muestra.draw(jugador);
             aspecto.dibujar(muestra, centro, angulos[direccion], idArma);
@@ -143,8 +143,8 @@ int main()
     const FormaColision objetivo = enemigos[0].obtenerFormaColision();
     const Posicion bocaEnMano = juego._aspectoArmas.obtenerPuntaEnMano(
         juego.obtenerAnclajeArma(0), juego._angulosArmas[0], 1, juego._armasReflejadas[0]);
-    const float diferenciaX = objetivo.x + objetivo.ancho / 2.0f - bocaEnMano.x;
-    const float diferenciaY = objetivo.y + objetivo.alto / 2.0f - bocaEnMano.y;
+    const float diferenciaX = objetivo.obtenerX() + objetivo.obtenerAncho() / 2.0f - bocaEnMano.obtenerX();
+    const float diferenciaY = objetivo.obtenerY() + objetivo.obtenerAlto() / 2.0f - bocaEnMano.obtenerY();
     const float eje = juego._angulosArmas[0];
     correcto &= comprobar(juego._proyectiles.size() == 1 &&
         std::abs(diferenciaX * std::sin(eje) - diferenciaY * std::cos(eje)) < 0.001f &&
@@ -155,7 +155,7 @@ int main()
     enemigos.clear();
     juego.actualizarDisparoAutomatico();
     const Posicion vistaActual = juego._aspectoJugador.obtenerDireccionVista();
-    correcto &= comprobar(vistaActual.x == vistaSinObjetivo.x && vistaActual.y == vistaSinObjetivo.y &&
+    correcto &= comprobar(vistaActual.obtenerX() == vistaSinObjetivo.obtenerX() && vistaActual.obtenerY() == vistaSinObjetivo.obtenerY() &&
         juego._proyectiles.size() == disparosSinObjetivo,
         "sin enemigos conserva la vista y no dispara");
     const Posicion centroSinObjetivo = juego.jugador.getPosicion();
@@ -168,8 +168,8 @@ int main()
         }
         const Posicion boca = juego._aspectoArmas.obtenerPuntaEnMano(juego.obtenerAnclajeArma(slot),
             juego._angulosArmas[slot], idArma, juego._armasReflejadas[slot]);
-        const float x = centroSinObjetivo.x + vistaSinObjetivo.x * 1000.0f - boca.x;
-        const float y = centroSinObjetivo.y + vistaSinObjetivo.y * 1000.0f - boca.y;
+        const float x = centroSinObjetivo.obtenerX() + vistaSinObjetivo.obtenerX() * 1000.0f - boca.obtenerX();
+        const float y = centroSinObjetivo.obtenerY() + vistaSinObjetivo.obtenerY() * 1000.0f - boca.obtenerY();
         const float distancia = std::hypot(x, y);
         const float angulo = juego._angulosArmas[slot];
         correcto &= comprobar(distancia > 0.0f &&

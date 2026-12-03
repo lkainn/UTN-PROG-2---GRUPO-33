@@ -7,7 +7,7 @@ set "SFML=dependencias\SFML"
 if not exist "bin\Debug" mkdir "bin\Debug"
 "%BIN_COMPILADOR%\g++.exe" -std=c++17 -Wall -Wextra ^
     -Iinclude -I"%SFML%\include" ^
-    pruebas\Persistencia.cpp src\ArchivoJugadores.cpp src\ArchivoMejoras.cpp ^
+    pruebas\Persistencia.cpp src\TiposCompartidos.cpp src\ArchivoJugadores.cpp src\ArchivoMejoras.cpp ^
     src\ArchivoEnemigos.cpp src\ArchivoPartidas.cpp src\Jugador.cpp ^
     src\Enemigo.cpp src\GestorOleadas.cpp src\Partida.cpp ^
     -L"%SFML%\lib" -lsfml-graphics-d -lsfml-window-d -lsfml-system-d ^

@@ -1,70 +1,128 @@
 #include "Arma.h"
 #include "ArchivoPartidaEnCurso.h"
 
-#include <algorithm>
+#include <cfloat>
+#include <climits>
 #include <cmath>
-#include <cstring>
-#include <limits>
 
 Arma::Arma(int id, const char* nombre, int dano, float velocidadAtaque,
            float alcance, int nivelMaximo, int cantidadProyectiles,
            float dispersion, int maximoImpactos)
-    : _id(id > 0 ? id : 0),
+    : _id(id),
       _nombre{},
-      _dano(dano > 0 ? dano : 0),
-      _velocidadAtaque(
-          std::isfinite(velocidadAtaque) && velocidadAtaque > 0.0f
-              ? velocidadAtaque
-              : 0.0f),
-      _alcance(std::isfinite(alcance) && alcance > 0.0f ? alcance : 0.0f),
-      _nivelActual(nivelMaximo > 0 ? 1 : 0),
-      _nivelMaximo(nivelMaximo > 0 ? nivelMaximo : 0),
+      _dano(dano),
+      _velocidadAtaque(velocidadAtaque),
+      _alcance(alcance),
+      _nivelActual(0),
+      _nivelMaximo(nivelMaximo),
       _tiempoRestante(0.0f),
-      _cantidadProyectiles(std::clamp(cantidadProyectiles, 1, 9)),
-      _dispersion(std::isfinite(dispersion) && dispersion >= 0.0f && dispersion <= 3.14159265f
-          ? dispersion : 0.0f),
-      _maximoImpactos(std::clamp(maximoImpactos, 1, 6)) {
-    if (nombre != nullptr) {
-        std::strncpy(_nombre, nombre, sizeof(_nombre) - 1);
-        _nombre[sizeof(_nombre) - 1] = '\0';
+      _cantidadProyectiles(cantidadProyectiles),
+      _dispersion(dispersion),
+      _maximoImpactos(maximoImpactos)
+{
+    if (_id < 0)
+    {
+        _id = 0;
+    }
+    if (_dano < 0)
+    {
+        _dano = 0;
+    }
+    if (!(_velocidadAtaque > 0.0f && _velocidadAtaque <= FLT_MAX))
+    {
+        _velocidadAtaque = 0.0f;
+    }
+    if (!(_alcance > 0.0f && _alcance <= FLT_MAX))
+    {
+        _alcance = 0.0f;
+    }
+    if (_nivelMaximo > 0)
+    {
+        _nivelActual = 1;
+    }
+    else
+    {
+        _nivelMaximo = 0;
+    }
+    if (_cantidadProyectiles < 1)
+    {
+        _cantidadProyectiles = 1;
+    }
+    else if (_cantidadProyectiles > 9)
+    {
+        _cantidadProyectiles = 9;
+    }
+    if (!(_dispersion >= 0.0f && _dispersion <= 3.14159265f))
+    {
+        _dispersion = 0.0f;
+    }
+    if (_maximoImpactos < 1)
+    {
+        _maximoImpactos = 1;
+    }
+    else if (_maximoImpactos > 6)
+    {
+        _maximoImpactos = 6;
+    }
+
+    if (nombre != nullptr)
+    {
+        for (std::size_t i = 0; i < sizeof(_nombre) - 1 && nombre[i] != '\0'; ++i)
+        {
+            _nombre[i] = nombre[i];
+        }
     }
 }
 
-void Arma::actualizar(float segundos) {
-    if (!std::isfinite(segundos) || segundos <= 0.0f) {
+void Arma::actualizar(float segundos)
+{
+    if (!(segundos > 0.0f && segundos <= FLT_MAX))
+    {
         return;
     }
 
-    _tiempoRestante = std::max(0.0f, _tiempoRestante - segundos);
+    if (segundos >= _tiempoRestante)
+    {
+        _tiempoRestante = 0.0f;
+    }
+    else
+    {
+        _tiempoRestante -= segundos;
+    }
 }
 
 bool Arma::intentarDisparar(Proyectil& proyectil, Posicion origen,
                             Posicion objetivo, float velocidadProyectil,
-                            float anchoProyectil, float altoProyectil) {
+                            float anchoProyectil, float altoProyectil)
+{
     if (!puedeDisparar() || proyectil.estaActivo() ||
-        !std::isfinite(velocidadProyectil) || velocidadProyectil <= 0.0f) {
+        !(velocidadProyectil > 0.0f && velocidadProyectil <= FLT_MAX))
+    {
         return false;
     }
 
-    const float diferenciaX = objetivo.x - origen.x;
-    const float diferenciaY = objetivo.y - origen.y;
-    const float distancia = std::hypot(diferenciaX, diferenciaY);
-    if (!std::isfinite(distancia) || distancia <= 0.0f ||
-        distancia > _alcance) {
+    const float diferenciaX = objetivo.obtenerX() - origen.obtenerX();
+    const float diferenciaY = objetivo.obtenerY() - origen.obtenerY();
+    const double x = diferenciaX;
+    const double y = diferenciaY;
+    const float distancia = std::sqrt(x * x + y * y);
+    if (!(distancia > 0.0f && distancia <= _alcance))
+    {
         return false;
     }
 
     const float velocidadX = diferenciaX / distancia * velocidadProyectil;
     const float velocidadY = diferenciaY / distancia * velocidadProyectil;
     const Posicion posicionInicial{
-        origen.x - anchoProyectil / 2.0f,
-        origen.y - altoProyectil / 2.0f
+        origen.obtenerX() - anchoProyectil / 2.0f,
+        origen.obtenerY() - altoProyectil / 2.0f
     };
 
     Proyectil nuevoProyectil(posicionInicial, velocidadX, velocidadY,
                              anchoProyectil, altoProyectil, obtenerDano(), _id, obtenerMaximoImpactos());
     nuevoProyectil.limitarAlcance(_alcance);
-    if (!nuevoProyectil.estaActivo()) {
+    if (!nuevoProyectil.estaActivo())
+    {
         return false;
     }
 
@@ -85,7 +143,11 @@ bool Arma::intentarDispararRafaga(std::vector<Proyectil>& proyectiles, Posicion 
     }
     // El disparo central valida toda la descarga y consume una sola recarga.
     const int cantidad = obtenerCantidadProyectiles();
-    const float dispersion = _dispersion > 0.0f ? _dispersion : 0.1745329f;
+    float dispersion = 0.1745329f;
+    if (_dispersion > 0.0f)
+    {
+        dispersion = _dispersion;
+    }
     for (int indice = 0; indice < cantidad; ++indice)
     {
         Proyectil perdigon = central;
@@ -112,15 +174,20 @@ const char* Arma::obtenerNombre() const {
     return _nombre;
 }
 
-int Arma::obtenerDano() const {
-    const long long porcentaje = 100LL + _porcentajeDano;
-    if (_dano > static_cast<long long>(std::numeric_limits<int>::max()) * 100 / porcentaje)
+int Arma::obtenerDano() const
+{
+    const double dano = _dano * (100.0 + _porcentajeDano);
+    if (dano >= INT_MAX * 100.0)
     {
-        return std::numeric_limits<int>::max();
+        return INT_MAX;
     }
-    const long long dano = (static_cast<long long>(_dano) * porcentaje + 99) / 100;
-    return static_cast<int>(std::min(dano,
-        static_cast<long long>(std::numeric_limits<int>::max())));
+
+    const int parteEntera = dano / 100.0;
+    if (parteEntera * 100.0 < dano)
+    {
+        return parteEntera + 1;
+    }
+    return parteEntera;
 }
 
 float Arma::obtenerVelocidadAtaque() const {
@@ -130,12 +197,36 @@ float Arma::obtenerVelocidadAtaque() const {
 void Arma::configurarMejoras(int porcentajeDano, int porcentajeCadencia, int especiales)
 {
     const float anterior = obtenerVelocidadAtaque();
-    _porcentajeDano = std::max(0, porcentajeDano);
-    _porcentajeCadencia = std::max(0, porcentajeCadencia);
-    _especiales = std::clamp(especiales, 0, _id == 4 ? 3 : 4);
-    if (anterior > 0.0f && obtenerVelocidadAtaque() > 0.0f)
+    _porcentajeDano = porcentajeDano;
+    if (_porcentajeDano < 0)
     {
-        _tiempoRestante *= anterior / obtenerVelocidadAtaque();
+        _porcentajeDano = 0;
+    }
+    _porcentajeCadencia = porcentajeCadencia;
+    if (_porcentajeCadencia < 0)
+    {
+        _porcentajeCadencia = 0;
+    }
+
+    int maximoEspeciales = 4;
+    if (_id == 4)
+    {
+        maximoEspeciales = 3;
+    }
+    _especiales = especiales;
+    if (_especiales < 0)
+    {
+        _especiales = 0;
+    }
+    else if (_especiales > maximoEspeciales)
+    {
+        _especiales = maximoEspeciales;
+    }
+
+    const float actual = obtenerVelocidadAtaque();
+    if (anterior > 0.0f && actual > 0.0f)
+    {
+        _tiempoRestante *= anterior / actual;
     }
 }
 
@@ -149,13 +240,31 @@ int Arma::obtenerCantidadProyectiles() const
     {
         return _cantidadProyectiles;
     }
-    const int maximo = _id == 1 || _id == 2 ? 5 : 9;
-    return std::min(_cantidadProyectiles + _especiales, maximo);
+    int maximo = 9;
+    if (_id == 1 || _id == 2)
+    {
+        maximo = 5;
+    }
+    const int cantidad = _cantidadProyectiles + _especiales;
+    if (cantidad > maximo)
+    {
+        return maximo;
+    }
+    return cantidad;
 }
 
 int Arma::obtenerMaximoImpactos() const
 {
-    return std::min(_maximoImpactos + (_id == 4 ? _especiales : 0), 6);
+    int impactos = _maximoImpactos;
+    if (_id == 4)
+    {
+        impactos += _especiales;
+    }
+    if (impactos > 6)
+    {
+        return 6;
+    }
+    return impactos;
 }
 
 int Arma::obtenerNivelActual() const {

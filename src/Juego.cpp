@@ -1,7 +1,6 @@
 #include "Juego.h"
 
 #include "Configuracion.h"
-#include "SistemaColisiones.h"
 #include "ArchivoJugadores.h"
 #include "ArchivoMejoras.h"
 #include "ArchivoPartidas.h"
@@ -11,6 +10,7 @@
 #include <algorithm>
 #include <array>
 #include <cstdint>
+#include <cstring>
 #include <filesystem>
 #include <fstream>
 #include <limits>
@@ -79,16 +79,16 @@ void configurarFiguraEnemigo(
         int idEnemigo)
 {
     const FormaColision forma = enemigo.obtenerFormaColision();
-    figura.setSize({forma.ancho, forma.alto});
-    figura.setPosition({forma.x, forma.y});
+    figura.setSize({forma.obtenerAncho(), forma.obtenerAlto()});
+    figura.setPosition({forma.obtenerX(), forma.obtenerY()});
     figura.setFillColor(obtenerColorEnemigo(idEnemigo));
 }
 
 Arma crearArma(const RegistroArma& registro, int cantidadProyectiles = 1,
                float dispersion = 0.0f, int maximoImpactos = 1)
 {
-    return Arma(registro.idArma, registro.nombre, registro.dano, registro.velocidadAtaque,
-                registro.alcance, registro.nivelMaximo, cantidadProyectiles, dispersion,
+    return Arma(registro.obtenerIdArma(), registro.obtenerNombre(), registro.obtenerDano(), registro.obtenerVelocidadAtaque(),
+                registro.obtenerAlcance(), registro.obtenerNivelMaximo(), cantidadProyectiles, dispersion,
                 maximoImpactos);
 }
 
@@ -110,30 +110,31 @@ bool cargarFuenteDanio(sf::Font& fuente) {
 }
 
 Juego::Juego()
-    : Juego(ArchivoArmas{}.leerCatalogo())
-{
-}
-
-Juego::Juego(const ArchivoArmas::Catalogo& catalogoArmas)
-    : ventana(
-          sf::VideoMode({Configuracion::ANCHO_VENTANA, Configuracion::ALTO_VENTANA}),
-          U"El \u00DAltimo Recolector"),
-      _escenario{},
-      _inventarioArmas(std::array<bool, 4>{{true, catalogoArmas[1].eliminado == 0,
-                        catalogoArmas[2].eliminado == 0, catalogoArmas[3].eliminado == 0}}),
-      _gestorOleadas{},
-      _aspectoProyectiles{},
-      _proyectiles{},
-      armaPrueba(crearArma(catalogoArmas[0])),
-      _metralletaPrueba(crearArma(catalogoArmas[1])),
-      _escopetaPrueba(crearArma(catalogoArmas[2], 5, DISPERSION_ESCOPETA)),
-      _canonEnergiaPrueba(crearArma(catalogoArmas[3], 1, 0.0f, 3)),
+    : armaPrueba(0, "", 0, 0.0f, 0.0f, 0),
+      _metralletaPrueba(0, "", 0, 0.0f, 0.0f, 0),
+      _escopetaPrueba(0, "", 0, 0.0f, 0.0f, 0),
+      _canonEnergiaPrueba(0, "", 0, 0.0f, 0.0f, 0),
       _armaSeleccionada(TipoArmaPrueba::Pistola),
-      fuenteDanioDisponible(cargarFuenteDanio(fuenteDanio)),
-      indicadoresDanio{},
-      recursosSuelo{},
-      indicadoresRecurso{},
-      tiempoRestanteDanoContacto(0.0f) {
+      fuenteDanioDisponible(false),
+      tiempoRestanteDanoContacto(0.0f)
+{
+    ArchivoArmas archivo;
+    std::vector<RegistroArma> catalogoArmas;
+    if (!archivo.leerCatalogo(catalogoArmas))
+    {
+        return;
+    }
+
+    ventana.create(sf::VideoMode({Configuracion::ANCHO_VENTANA, Configuracion::ALTO_VENTANA}),
+                   U"El \u00DAltimo Recolector");
+    _inventarioArmas = InventarioArmas(!catalogoArmas[1].estaEliminada(),
+        !catalogoArmas[2].estaEliminada(), !catalogoArmas[3].estaEliminada());
+    armaPrueba = crearArma(catalogoArmas[0]);
+    _metralletaPrueba = crearArma(catalogoArmas[1]);
+    _escopetaPrueba = crearArma(catalogoArmas[2], 5, DISPERSION_ESCOPETA);
+    _canonEnergiaPrueba = crearArma(catalogoArmas[3], 1, 0.0f, 3);
+    fuenteDanioDisponible = cargarFuenteDanio(fuenteDanio);
+
     ventana.setFramerateLimit(Configuracion::LIMITE_FPS);
     ventana.setKeyRepeatEnabled(false);
 
@@ -143,8 +144,15 @@ Juego::Juego(const ArchivoArmas::Catalogo& catalogoArmas)
         obtenerRutaDatos(ARCHIVO_PARTIDA_EN_CURSO), error);
 }
 
-void Juego::ejecutar() {
-    while (ventana.isOpen()) {
+bool Juego::ejecutar()
+{
+    if (!ventana.isOpen())
+    {
+        return false;
+    }
+
+    while (ventana.isOpen())
+    {
         procesarEventos();
         if (!ventana.isOpen())
         {
@@ -153,6 +161,7 @@ void Juego::ejecutar() {
         actualizar();
         dibujar();
     }
+    return true;
 }
 
 void Juego::procesarEventos() {
@@ -339,7 +348,7 @@ void Juego::actualizarDanoContacto(float segundos) {
     for (const Enemigo& enemigo : _gestorOleadas.obtenerEnemigos())
     {
         if (!enemigo.estaVivo() ||
-            !SistemaColisiones::hayInterseccion(
+            !_colisiones.hayInterseccion(
                 formaJugador, enemigo.obtenerFormaColision())) {
             continue;
         }
@@ -350,8 +359,8 @@ void Juego::actualizarDanoContacto(float segundos) {
         if (danoRecibido > 0) {
             indicadoresDanio.push_back({
                 danoRecibido,
-                {formaJugador.x + formaJugador.ancho / 2.0f,
-                 formaJugador.y - 12.0f},
+                {formaJugador.obtenerX() + formaJugador.obtenerAncho() / 2.0f,
+                 formaJugador.obtenerY() - 12.0f},
                 DURACION_INDICADOR_DANIO
             });
             tiempoRestanteDanoContacto = SEGUNDOS_ENTRE_DANOS_CONTACTO;
@@ -362,7 +371,7 @@ void Juego::actualizarDanoContacto(float segundos) {
 
 void Juego::actualizarIndicadoresDanio(float segundos) {
     for (IndicadorDanio& indicador : indicadoresDanio) {
-        indicador.posicion.y -= VELOCIDAD_INDICADOR_DANIO * segundos;
+        indicador.posicion.desplazar(0.0f, -VELOCIDAD_INDICADOR_DANIO * segundos);
         indicador.tiempoRestante -= segundos;
     }
 
@@ -377,7 +386,7 @@ void Juego::actualizarIndicadoresDanio(float segundos) {
 
 void Juego::actualizarRecursos(float segundos) {
     for (IndicadorRecurso& indicador : indicadoresRecurso) {
-        indicador.posicion.y -= VELOCIDAD_INDICADOR_RECURSO * segundos;
+        indicador.posicion.desplazar(0.0f, -VELOCIDAD_INDICADOR_RECURSO * segundos);
         indicador.tiempoRestante -= segundos;
     }
 
@@ -396,7 +405,7 @@ void Juego::actualizarRecursos(float segundos) {
     const Posicion posicionJugador = jugador.getPosicion();
     auto recurso = recursosSuelo.begin();
     while (recurso != recursosSuelo.end()) {
-        if (!SistemaColisiones::estaDentroDeRadio(
+        if (!_colisiones.estaDentroDeRadio(
                 posicionJugador, recurso->posicion, RADIO_RECOLECCION)) {
             ++recurso;
             continue;
@@ -412,11 +421,27 @@ void Juego::actualizarRecursos(float segundos) {
         indicadoresRecurso.push_back({
             recurso->tipo,
             recurso->cantidad,
-            {posicionJugador.x + 24.0f, posicionJugador.y - 38.0f},
+            {posicionJugador.obtenerX() + 24.0f, posicionJugador.obtenerY() - 38.0f},
             DURACION_INDICADOR_RECURSO
         });
         recurso = recursosSuelo.erase(recurso);
     }
+}
+
+bool Juego::obtenerPartesIdEnemigo(const Enemigo& enemigo, int& primeraParte, int& segundaParte) const
+{
+    const auto id = enemigo.obtenerIdInstancia();
+    int partes[2];
+    if (sizeof(partes) != sizeof(id))
+    {
+        return false;
+    }
+
+    // Copiar los dos bloques conserva los bytes del identificador en el guardado anterior.
+    std::memcpy(partes, &id, sizeof(id));
+    primeraParte = partes[0];
+    segundaParte = partes[1];
+    return true;
 }
 
 void Juego::actualizarProyectiles(float segundos)
@@ -446,10 +471,13 @@ void Juego::actualizarProyectiles(float segundos)
             for (std::size_t indice = 0; indice < enemigos.size(); ++indice)
             {
                 Enemigo& enemigo = enemigos[indice];
+                int primeraParte = 0;
+                int segundaParte = 0;
                 if (enemigo.estaVivo() &&
-                    SistemaColisiones::hayInterseccion(
+                    _colisiones.hayInterseccion(
                         proyectil.obtenerFormaColision(), enemigo.obtenerFormaColision()) &&
-                    proyectil.registrarImpacto(enemigo.obtenerIdInstancia()))
+                    obtenerPartesIdEnemigo(enemigo, primeraParte, segundaParte) &&
+                    proyectil.registrarImpacto(primeraParte, segundaParte))
                 {
                     enemigo.recibirDanio(proyectil.obtenerDano());
                     if (!enemigo.estaVivo())
@@ -468,38 +496,55 @@ void Juego::actualizarProyectiles(float segundos)
                 }
             }
             if (proyectil.estaActivo() &&
-                !SistemaColisiones::estaDentroDe(proyectil.obtenerFormaColision(), escenario))
+                !_colisiones.estaDentroDe(proyectil.obtenerFormaColision(), escenario))
             {
                 proyectil.desactivar();
             }
         }
     }
-    _proyectiles.erase(
-        std::remove_if(_proyectiles.begin(), _proyectiles.end(),
-            [](const Proyectil& proyectil)
+    std::size_t cantidadActivos = 0;
+    for (std::size_t i = 0; i < _proyectiles.size(); ++i)
+    {
+        if (_proyectiles[i].estaActivo())
+        {
+            if (cantidadActivos != i)
             {
-                return !proyectil.estaActivo();
-            }),
-        _proyectiles.end());
+                _proyectiles[cantidadActivos] = _proyectiles[i];
+            }
+            ++cantidadActivos;
+        }
+    }
+    while (_proyectiles.size() > cantidadActivos)
+    {
+        _proyectiles.pop_back();
+    }
 }
 
 bool Juego::intentarRebote(Proyectil& proyectil, const std::vector<Enemigo>& enemigos)
 {
     const Posicion origen = proyectil.obtenerPosicion();
-    const float radio = std::min(450.0f, proyectil.obtenerDistanciaRestante());
+    float radio = 450.0f;
+    const float distanciaRestante = proyectil.obtenerDistanciaRestante();
+    if (proyectil.tieneAlcanceLimitado() && distanciaRestante < radio)
+    {
+        radio = distanciaRestante;
+    }
     float distanciaMinima = radio * radio;
     Posicion objetivo{};
     bool encontrado = false;
     for (const Enemigo& enemigo : enemigos)
     {
-        if (!enemigo.estaVivo() || proyectil.yaImpacto(enemigo.obtenerIdInstancia()))
+        int primeraParte = 0;
+        int segundaParte = 0;
+        if (!enemigo.estaVivo() || !obtenerPartesIdEnemigo(enemigo, primeraParte, segundaParte) ||
+            proyectil.yaImpacto(primeraParte, segundaParte))
         {
             continue;
         }
         const FormaColision forma = enemigo.obtenerFormaColision();
-        const Posicion centro{forma.x + forma.ancho / 2.0f, forma.y + forma.alto / 2.0f};
-        const float dx = centro.x - origen.x;
-        const float dy = centro.y - origen.y;
+        const Posicion centro{forma.obtenerX() + forma.obtenerAncho() / 2.0f, forma.obtenerY() + forma.obtenerAlto() / 2.0f};
+        const float dx = centro.obtenerX() - origen.obtenerX();
+        const float dy = centro.obtenerY() - origen.obtenerY();
         const float distancia = dx * dx + dy * dy;
         if (distancia > 0.0f && distancia < distanciaMinima)
         {
@@ -545,7 +590,7 @@ void Juego::dibujar() {
         {
             const FormaColision a = primero->obtenerFormaColision();
             const FormaColision b = segundo->obtenerFormaColision();
-            return a.y + a.alto / 2.0f < b.y + b.alto / 2.0f;
+            return a.obtenerY() + a.obtenerAlto() / 2.0f < b.obtenerY() + b.obtenerAlto() / 2.0f;
         });
     const auto dibujarEnemigo = [this](const Enemigo& enemigo)
     {
@@ -561,7 +606,7 @@ void Juego::dibujar() {
     {
         const Enemigo& enemigo = *enemigosOrdenados[siguienteEnemigo];
         const FormaColision forma = enemigo.obtenerFormaColision();
-        if (forma.y + forma.alto / 2.0f > jugador.getPosicion().y)
+        if (forma.obtenerY() + forma.obtenerAlto() / 2.0f > jugador.getPosicion().obtenerY())
         {
             break;
         }
@@ -619,7 +664,7 @@ void Juego::dibujarRecursos() {
     for (const RecursoSuelo& recurso : recursosSuelo) {
         sf::RectangleShape figura({TAMANIO_RECURSO, TAMANIO_RECURSO});
         figura.setOrigin({TAMANIO_RECURSO / 2.0f, TAMANIO_RECURSO / 2.0f});
-        figura.setPosition({recurso.posicion.x, recurso.posicion.y});
+        figura.setPosition({recurso.posicion.obtenerX(), recurso.posicion.obtenerY()});
         if (recurso.tipo == TipoRecurso::Experiencia) {
             figura.setFillColor(sf::Color(70, 220, 255));
         } else {
@@ -647,7 +692,7 @@ void Juego::dibujarIndicadoresDanio() {
         texto.setFillColor(sf::Color(255, 95, 95, transparencia));
         texto.setOutlineColor(sf::Color(45, 12, 12, transparencia));
         texto.setOutlineThickness(2.0f);
-        texto.setPosition({indicador.posicion.x, indicador.posicion.y});
+        texto.setPosition({indicador.posicion.obtenerX(), indicador.posicion.obtenerY()});
         ventana.draw(texto);
     }
 }
@@ -679,7 +724,7 @@ void Juego::dibujarIndicadoresRecurso() {
         }
         texto.setOutlineColor(sf::Color(20, 20, 20, transparencia));
         texto.setOutlineThickness(2.0f);
-        texto.setPosition({indicador.posicion.x, indicador.posicion.y});
+        texto.setPosition({indicador.posicion.obtenerX(), indicador.posicion.obtenerY()});
         ventana.draw(texto);
     }
 }
@@ -821,8 +866,8 @@ void Juego::interactuarEncuentro()
     ObjetoEncuentro* cofre = _encuentros.buscarCercano(posicion, TipoEncuentro::Cofre);
     ObjetoEncuentro* estacion = _encuentros.buscarCercano(posicion, TipoEncuentro::Estacion);
     if (cofre != nullptr && (estacion == nullptr ||
-        std::hypot(posicion.x - cofre->posicion.x, posicion.y - cofre->posicion.y) <
-        std::hypot(posicion.x - estacion->posicion.x, posicion.y - estacion->posicion.y)))
+        std::hypot(posicion.obtenerX() - cofre->posicion.obtenerX(), posicion.obtenerY() - cofre->posicion.obtenerY()) <
+        std::hypot(posicion.obtenerX() - estacion->posicion.obtenerX(), posicion.obtenerY() - estacion->posicion.obtenerY())))
     {
         intentarAbrirCofre();
     }
@@ -880,7 +925,7 @@ void Juego::aplicarBonificacionesArmas()
     for (Arma* arma : armas)
     {
         const BonificacionesArma bonos = _inventarioArmas.obtenerBonificaciones(arma->obtenerId());
-        arma->configurarMejoras(bonos.porcentajeDano, bonos.porcentajeCadencia, bonos.especiales);
+        arma->configurarMejoras(bonos.obtenerPorcentajeDano(), bonos.obtenerPorcentajeCadencia(), bonos.obtenerEspeciales());
     }
 }
 
@@ -895,10 +940,10 @@ void Juego::dibujarEncuentros()
             {
                 continue;
             }
-            if (objeto.posicion.x < area.x - 300.0f ||
-                objeto.posicion.x > area.x + area.ancho + 300.0f ||
-                objeto.posicion.y < area.y - 100.0f ||
-                objeto.posicion.y > area.y + area.alto + 100.0f)
+            if (objeto.posicion.obtenerX() < area.obtenerX() - 300.0f ||
+                objeto.posicion.obtenerX() > area.obtenerX() + area.obtenerAncho() + 300.0f ||
+                objeto.posicion.obtenerY() < area.obtenerY() - 100.0f ||
+                objeto.posicion.obtenerY() > area.obtenerY() + area.obtenerAlto() + 100.0f)
             {
                 continue;
             }
@@ -917,7 +962,7 @@ void Juego::dibujarEncuentros()
 void Juego::dibujarCofre(const ObjetoEncuentro& objeto)
 {
     const Posicion posicion = objeto.posicion;
-    const bool cerca = SistemaColisiones::estaDentroDeRadio(
+    const bool cerca = _colisiones.estaDentroDeRadio(
         jugador.getPosicion(), posicion, 100.0f);
     const bool disponible = !objeto.usado && hayRecompensaCofre();
     const bool puedeAbrir = disponible && jugador.estaVivo() && jugador.getChatarra() >= _costoCofre;
@@ -932,7 +977,7 @@ void Juego::dibujarCofre(const ObjetoEncuentro& objeto)
                 (puedeAbrir ? " | F: abrir" : " | Falta chatarra");
         }
         sf::Text texto(fuenteDanio, etiqueta, 18);
-        texto.setPosition({posicion.x - 100.0f, posicion.y + 40.0f});
+        texto.setPosition({posicion.obtenerX() - 100.0f, posicion.obtenerY() + 40.0f});
         texto.setOutlineThickness(1.0f);
         texto.setOutlineColor(sf::Color::Black);
         ventana.draw(texto);
@@ -942,22 +987,22 @@ void Juego::generarRecompensa(const Enemigo& enemigo) {
     const Recompensa recompensa = enemigo.obtenerRecompensa();
     const FormaColision forma = enemigo.obtenerFormaColision();
     const Posicion centro{
-        forma.x + forma.ancho / 2.0f,
-        forma.y + forma.alto / 2.0f
+        forma.obtenerX() + forma.obtenerAncho() / 2.0f,
+        forma.obtenerY() + forma.obtenerAlto() / 2.0f
     };
 
-    if (recompensa.experiencia > 0) {
+    if (recompensa.obtenerExperiencia() > 0) {
         recursosSuelo.push_back({
             TipoRecurso::Experiencia,
-            recompensa.experiencia,
-            {centro.x - SEPARACION_RECURSOS, centro.y}
+            recompensa.obtenerExperiencia(),
+            {centro.obtenerX() - SEPARACION_RECURSOS, centro.obtenerY()}
         });
     }
-    if (recompensa.chatarra > 0) {
+    if (recompensa.obtenerChatarra() > 0) {
         recursosSuelo.push_back({
             TipoRecurso::Chatarra,
-            recompensa.chatarra,
-            {centro.x + SEPARACION_RECURSOS, centro.y}
+            recompensa.obtenerChatarra(),
+            {centro.obtenerX() + SEPARACION_RECURSOS, centro.obtenerY()}
         });
     }
 }
@@ -993,7 +1038,7 @@ void Juego::actualizarDisparoAutomatico()
     {
         const Posicion direccion = _aspectoJugador.obtenerDireccionVista();
         const Posicion centro = jugador.getPosicion();
-        objetivo = {centro.x + direccion.x * 1000.0f, centro.y + direccion.y * 1000.0f};
+        objetivo = {centro.obtenerX() + direccion.obtenerX() * 1000.0f, centro.obtenerY() + direccion.obtenerY() * 1000.0f};
     }
     for (std::size_t slot = 0; slot < 2; ++slot)
     {
@@ -1009,8 +1054,8 @@ bool Juego::buscarObjetivo(float alcance, Posicion& centroObjetivo, float& dista
 {
     const FormaColision formaJugador = jugador.getFormaColision();
     const Posicion centroJugador{
-        formaJugador.x + formaJugador.ancho / 2.0f,
-        formaJugador.y + formaJugador.alto / 2.0f
+        formaJugador.obtenerX() + formaJugador.obtenerAncho() / 2.0f,
+        formaJugador.obtenerY() + formaJugador.obtenerAlto() / 2.0f
     };
 
     bool hayObjetivo = false;
@@ -1025,19 +1070,19 @@ bool Juego::buscarObjetivo(float alcance, Posicion& centroObjetivo, float& dista
         const FormaColision formaEnemigo =
             enemigo.obtenerFormaColision();
         const Posicion centroEnemigo{
-            formaEnemigo.x + formaEnemigo.ancho / 2.0f,
-            formaEnemigo.y + formaEnemigo.alto / 2.0f
+            formaEnemigo.obtenerX() + formaEnemigo.obtenerAncho() / 2.0f,
+            formaEnemigo.obtenerY() + formaEnemigo.obtenerAlto() / 2.0f
         };
-        const float diferenciaX = centroEnemigo.x - centroJugador.x;
-        const float diferenciaY = centroEnemigo.y - centroJugador.y;
+        const float diferenciaX = centroEnemigo.obtenerX() - centroJugador.obtenerX();
+        const float diferenciaY = centroEnemigo.obtenerY() - centroJugador.obtenerY();
         const float distanciaCuadrada =
             diferenciaX * diferenciaX + diferenciaY * diferenciaY;
         if (!std::isfinite(distanciaCuadrada) ||
             distanciaCuadrada > alcance * alcance ||
-            centroEnemigo.x < areaVisible.x ||
-            centroEnemigo.y < areaVisible.y ||
-            centroEnemigo.x >= areaVisible.x + areaVisible.ancho ||
-            centroEnemigo.y >= areaVisible.y + areaVisible.alto)
+            centroEnemigo.obtenerX() < areaVisible.obtenerX() ||
+            centroEnemigo.obtenerY() < areaVisible.obtenerY() ||
+            centroEnemigo.obtenerX() >= areaVisible.obtenerX() + areaVisible.obtenerAncho() ||
+            centroEnemigo.obtenerY() >= areaVisible.obtenerY() + areaVisible.obtenerAlto())
         {
             continue;
         }
@@ -1054,9 +1099,9 @@ bool Juego::buscarObjetivo(float alcance, Posicion& centroObjetivo, float& dista
 void Juego::actualizarApuntadoArma(std::size_t slot, Posicion objetivo)
 {
     const Posicion anclaje = obtenerAnclajeArma(slot);
-    if (objetivo.x != anclaje.x || objetivo.y != anclaje.y)
+    if (objetivo.obtenerX() != anclaje.obtenerX() || objetivo.obtenerY() != anclaje.obtenerY())
     {
-        _armasReflejadas[slot] = objetivo.x < anclaje.x;
+        _armasReflejadas[slot] = objetivo.obtenerX() < anclaje.obtenerX();
         _angulosArmas[slot] = _aspectoArmas.obtenerAnguloDesdeMano(
             anclaje, objetivo, _inventarioArmas.obtenerIdSlot(slot), _armasReflejadas[slot]);
     }
@@ -1102,8 +1147,8 @@ void Juego::dispararArma(std::size_t slot)
         _angulosArmas[slot], arma.obtenerId(), _armasReflejadas[slot]);
     // La direccion sigue el eje del canon incluso si el objetivo esta pegado al jugador.
     const float distanciaDisparo = std::min(arma.obtenerAlcance() * 0.9999f, std::max(1.0f, std::sqrt(distanciaMinima)));
-    const Posicion destino{punta.x + std::cos(_angulosArmas[slot]) * distanciaDisparo,
-                           punta.y + std::sin(_angulosArmas[slot]) * distanciaDisparo};
+    const Posicion destino{punta.obtenerX() + std::cos(_angulosArmas[slot]) * distanciaDisparo,
+                           punta.obtenerY() + std::sin(_angulosArmas[slot]) * distanciaDisparo};
     const std::size_t cantidadAnterior = _proyectiles.size();
     arma.intentarDispararRafaga(_proyectiles, punta, destino, velocidad, ancho, alto);
     for (std::size_t indice = cantidadAnterior; indice < _proyectiles.size(); ++indice)
@@ -1236,7 +1281,7 @@ void Juego::elegirMejoraEstacion(std::size_t indice)
     {
         return;
     }
-    if (_inventarioArmas.reemplazaPistola(oferta.idArma))
+    if (_inventarioArmas.reemplazaPistola(oferta.obtenerIdArma()))
     {
         _opcionReemplazo = indice;
         return;
@@ -1260,7 +1305,7 @@ void Juego::finalizarCompraEstacion(std::size_t indice, bool confirmarReemplazo)
         return;
     }
     aplicarBonificacionesArmas();
-    seleccionarArmaPrueba(static_cast<TipoArmaPrueba>(_estacionMejoras.obtenerOferta(indice).idArma - 1));
+    seleccionarArmaPrueba(static_cast<TipoArmaPrueba>(_estacionMejoras.obtenerOferta(indice).obtenerIdArma() - 1));
     _estacionSeleccionada->usado = true;
     _estacionSeleccionada = nullptr;
     _opcionReemplazo = 3;
@@ -1285,7 +1330,7 @@ void Juego::cancelarCompraEstacion()
 void Juego::dibujarEstacionMejoras(const ObjetoEncuentro& objeto)
 {
     const Posicion posicion = objeto.posicion;
-    const bool cerca = SistemaColisiones::estaDentroDeRadio(jugador.getPosicion(), posicion, 100.0f);
+    const bool cerca = _colisiones.estaDentroDeRadio(jugador.getPosicion(), posicion, 100.0f);
     const bool puedeComprar = !objeto.usado && cerca && jugador.estaVivo() &&
         !_estacionMejoras.menuAbierto() && jugador.getChatarra() >= _estacionMejoras.obtenerCosto();
     _aspectoEncuentros.dibujar(ventana, objeto, cerca, puedeComprar);
@@ -1298,7 +1343,7 @@ void Juego::dibujarEstacionMejoras(const ObjetoEncuentro& objeto)
             etiqueta += puedeComprar ? " | F: comprar" : " | Falta chatarra";
         }
         sf::Text texto(fuenteDanio, etiqueta, 18);
-        texto.setPosition({posicion.x - 100.0f, posicion.y + 45.0f});
+        texto.setPosition({posicion.obtenerX() - 100.0f, posicion.obtenerY() + 45.0f});
         texto.setFillColor(puedeComprar ? sf::Color(110, 255, 185) : sf::Color(255, 205, 125));
         texto.setOutlineThickness(1.0f);
         texto.setOutlineColor(sf::Color::Black);
@@ -1361,10 +1406,10 @@ void Juego::dibujarMenuEstacion()
         const OfertaArma oferta = _estacionMejoras.obtenerOferta(_opcionReemplazo);
         sf::Text advertencia(fuenteDanio,
             "REEMPLAZAR PISTOLA: ELECCION DEFINITIVA\n\n" +
-            _estacionMejoras.describirOpcion(_opcionReemplazo, obtenerNombreArma(oferta.idArma)) +
-            "\n\nPerdes la pistola y sus mejoras: +" + std::to_string(bonos.porcentajeDano) +
-            "% dano, +" + std::to_string(bonos.porcentajeCadencia) + "% cadencia, " +
-            std::to_string(bonos.especiales) + " proyectiles extra.\n" +
+            _estacionMejoras.describirOpcion(_opcionReemplazo, obtenerNombreArma(oferta.obtenerIdArma())) +
+            "\n\nPerdes la pistola y sus mejoras: +" + std::to_string(bonos.obtenerPorcentajeDano()) +
+            "% dano, +" + std::to_string(bonos.obtenerPorcentajeCadencia()) + "% cadencia, " +
+            std::to_string(bonos.obtenerEspeciales()) + " proyectiles extra.\n" +
             "El slot 2 se conserva. Los dos slots quedan fijos.\n\n" +
             "1: confirmar reemplazo | 2: volver a las mismas ofertas", 25);
         advertencia.setPosition({300.0f, 405.0f});
@@ -1379,20 +1424,20 @@ void Juego::dibujarMenuEstacion()
         tarjeta.setPosition({300.0f, 385.0f + i * 135.0f});
         tarjeta.setFillColor(sf::Color(35, 52, 57));
         tarjeta.setOutlineThickness(2.0f);
-        tarjeta.setOutlineColor(obtenerColorRareza(oferta.rareza));
+        tarjeta.setOutlineColor(obtenerColorRareza(oferta.obtenerRareza()));
         ventana.draw(tarjeta);
         sf::Text texto(fuenteDanio, std::to_string(i + 1) + "   " +
-                        _estacionMejoras.describirOpcion(i, obtenerNombreArma(oferta.idArma)), 24);
+                        _estacionMejoras.describirOpcion(i, obtenerNombreArma(oferta.obtenerIdArma())), 24);
         texto.setPosition({325.0f, 399.0f + i * 135.0f});
-        texto.setFillColor(obtenerColorRareza(oferta.rareza));
+        texto.setFillColor(obtenerColorRareza(oferta.obtenerRareza()));
         ventana.draw(texto);
-        const char* destino = _inventarioArmas.poseeArma(oferta.idArma) ? "Mejora tu arma actual" :
-            (_inventarioArmas.reemplazaPistola(oferta.idArma) ?
+        const char* destino = _inventarioArmas.poseeArma(oferta.obtenerIdArma()) ? "Mejora tu arma actual" :
+            (_inventarioArmas.reemplazaPistola(oferta.obtenerIdArma()) ?
                 "Reemplaza la pistola: requiere confirmacion y fija el slot 1" : "Adquiere el arma con estos beneficios y fija el slot 2");
         sf::Text detalle(fuenteDanio, destino, 20);
         detalle.setPosition({325.0f, 445.0f + i * 135.0f});
         ventana.draw(detalle);
-        _aspectoArmas.dibujar(ventana, {1530.0f, 457.0f + i * 135.0f}, 0.0f, oferta.idArma);
+        _aspectoArmas.dibujar(ventana, {1530.0f, 457.0f + i * 135.0f}, 0.0f, oferta.obtenerIdArma());
     }
     sf::Text ayuda(fuenteDanio,
         "Partida en pausa | 1 / 2 / 3: elegir | Escape: devolver pago | R: reiniciar prueba", 22);
@@ -1964,7 +2009,7 @@ struct Juego::EstadoGuardado
         }
         const Posicion posicion = estacion.obtenerPosicion();
         ObjetoEncuentro* objeto = encuentros.buscarCercano(posicion, TipoEncuentro::Estacion);
-        if (objeto != nullptr && objeto->posicion.x == posicion.x && objeto->posicion.y == posicion.y)
+        if (objeto != nullptr && objeto->posicion.obtenerX() == posicion.obtenerX() && objeto->posicion.obtenerY() == posicion.obtenerY())
         {
             return objeto;
         }

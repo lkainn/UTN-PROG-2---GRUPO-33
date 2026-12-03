@@ -18,7 +18,7 @@ Posicion EstacionMejoras::obtenerPosicion() const
 
 void EstacionMejoras::establecerPosicion(Posicion posicion)
 {
-    if (!_menuAbierto && std::isfinite(posicion.x) && std::isfinite(posicion.y))
+    if (!_menuAbierto && std::isfinite(posicion.obtenerX()) && std::isfinite(posicion.obtenerY()))
     {
         _posicion = posicion;
     }
@@ -31,8 +31,8 @@ int EstacionMejoras::obtenerCosto() const
 
 bool EstacionMejoras::estaCerca(Posicion posicion) const
 {
-    return std::isfinite(posicion.x) && std::isfinite(posicion.y) &&
-        std::hypot(posicion.x - _posicion.x, posicion.y - _posicion.y) <= 100.0f;
+    return std::isfinite(posicion.obtenerX()) && std::isfinite(posicion.obtenerY()) &&
+        std::hypot(posicion.obtenerX() - _posicion.obtenerX(), posicion.obtenerY() - _posicion.obtenerY()) <= 100.0f;
 }
 
 bool EstacionMejoras::puedeComprar(Posicion posicion, int chatarra) const
@@ -76,8 +76,8 @@ void EstacionMejoras::abrirMenu(const InventarioArmas& inventario, std::mt19937&
     {
         return;
     }
-    const double zonaX = std::floor(static_cast<double>(_posicion.x) / 1200.0);
-    const double zonaY = std::floor(static_cast<double>(_posicion.y) / 1200.0);
+    const double zonaX = std::floor(static_cast<double>(_posicion.obtenerX()) / 1200.0);
+    const double zonaY = std::floor(static_cast<double>(_posicion.obtenerY()) / 1200.0);
     if (zonaX < std::numeric_limits<int>::min() || zonaX > std::numeric_limits<int>::max() ||
         zonaY < std::numeric_limits<int>::min() || zonaY > std::numeric_limits<int>::max())
     {
@@ -155,16 +155,16 @@ std::string EstacionMejoras::describirOpcion(std::size_t indice, const char* nom
         return "";
     }
     std::string texto = std::string(nombreArma) +
-        " - " + InventarioArmas::obtenerNombreRareza(oferta.rareza) +
+        " - " + oferta.obtenerNombreRareza() +
         " | +" + std::to_string(oferta.obtenerPorcentajeDano()) + "% dano";
     if (oferta.obtenerPorcentajeCadencia() > 0)
     {
         texto += " | +" + std::to_string(oferta.obtenerPorcentajeCadencia()) + "% cadencia";
     }
-    if (oferta.especial)
+    if (oferta.esEspecial())
     {
-        texto += oferta.idArma == 4 ? " | +1 enemigo atravesado" :
-            (oferta.idArma == 3 ? " | +1 perdigon" : " | +1 proyectil");
+        texto += oferta.obtenerIdArma() == 4 ? " | +1 enemigo atravesado" :
+            (oferta.obtenerIdArma() == 3 ? " | +1 perdigon" : " | +1 proyectil");
     }
     return texto;
 }

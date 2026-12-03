@@ -128,7 +128,7 @@ int main()
     enemigos[3].actualizar({2000, 100}, .025f);
     aspecto.actualizar(enemigos, lejos, .025f);
     const auto forma = enemigos[3].obtenerFormaColision();
-    correcto &= comprobar(std::abs(forma.x-102.125f) < .001f && forma.ancho == 120 && forma.alto == 120 &&
+    correcto &= comprobar(std::abs(forma.obtenerX()-102.125f) < .001f && forma.obtenerAncho() == 120 && forma.obtenerAlto() == 120 &&
                           enemigos[3].obtenerDano() == 35, "velocidad 85, colision 120 y dano 35 conservados");
     correcto &= comprobar(aspecto._estados.at(id).fase > 0 &&
                           !iguales(reposo, representar(aspecto, enemigos[3])), "marcha cambia pose del jefe");
@@ -137,8 +137,8 @@ int main()
     for (int direccion = 0; direccion < 8; ++direccion)
     {
         const Posicion p = enemigos[3].obtenerPosicion();
-        enemigos[3].actualizar({p.x+movimientos[direccion].x*100,
-                               p.y+movimientos[direccion].y*100}, .025f);
+        enemigos[3].actualizar({p.obtenerX()+movimientos[direccion].obtenerX()*100,
+                               p.obtenerY()+movimientos[direccion].obtenerY()*100}, .025f);
         aspecto.actualizar(enemigos, lejos, .025f);
         correcto &= comprobar(aspecto._estados.at(id).direccion == direccion, "jefe gira en ocho vistas");
     }
@@ -181,10 +181,10 @@ int main()
     horda.erase(std::remove_if(horda.begin(), horda.end(),
         [](const Enemigo& enemigo) { return enemigo.obtenerIdEnemigo() != 4; }), horda.end());
     const auto idJefeReal = horda[0].obtenerIdInstancia();
-    horda[0].actualizar({jugador.x-230-60, jugador.y-170-60}, 20.f);
-    horda.push_back(crearEnemigo(BASICO, jugador.x+300-28, jugador.y-100-28));
-    horda.push_back(crearEnemigo(RAPIDO, jugador.x+440-20, jugador.y+80-20));
-    horda.push_back(crearEnemigo(RESISTENTE, jugador.x+230-36, jugador.y+190-36));
+    horda[0].actualizar({jugador.obtenerX()-230-60, jugador.obtenerY()-170-60}, 20.f);
+    horda.push_back(crearEnemigo(BASICO, jugador.obtenerX()+300-28, jugador.obtenerY()-100-28));
+    horda.push_back(crearEnemigo(RAPIDO, jugador.obtenerX()+440-20, jugador.obtenerY()+80-20));
+    horda.push_back(crearEnemigo(RESISTENTE, jugador.obtenerX()+230-36, jugador.obtenerY()+190-36));
     juego._partida.actualizar(300.f);
     juego._aspectoEnemigos.actualizar(horda, juego.jugador.getFormaColision(), .025f);
     correcto &= comprobar(juego._aspectoEnemigos._estados.size() == 4,

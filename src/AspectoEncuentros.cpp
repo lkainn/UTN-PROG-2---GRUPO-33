@@ -95,8 +95,8 @@ void AspectoEncuentros::dibujar(sf::RenderTarget& destino,
                                const ObjetoEncuentro& objeto,
                                bool cerca, bool puedeInteractuar) const
 {
-    if (!objeto.presente || !std::isfinite(objeto.posicion.x) ||
-        !std::isfinite(objeto.posicion.y))
+    if (!objeto.presente || !std::isfinite(objeto.posicion.obtenerX()) ||
+        !std::isfinite(objeto.posicion.obtenerY()))
     {
         return;
     }
@@ -107,7 +107,7 @@ void AspectoEncuentros::dibujar(sf::RenderTarget& destino,
         sf::CircleShape indicador(58.0f, 32);
         indicador.setOrigin({58.0f, 58.0f});
         indicador.setScale({1.0f, 0.35f});
-        indicador.setPosition({objeto.posicion.x, objeto.posicion.y + 28.0f});
+        indicador.setPosition({objeto.posicion.obtenerX(), objeto.posicion.obtenerY() + 28.0f});
         indicador.setFillColor(sf::Color::Transparent);
         indicador.setOutlineThickness(3.0f);
         indicador.setOutlineColor(puedeInteractuar ?
@@ -132,7 +132,7 @@ void AspectoEncuentros::dibujar(sf::RenderTarget& destino,
                                  (estacion ? 120.0f : 80.0f) / alto);
     figura.setOrigin(_puntosApoyo[indice][objeto.usado ? 1 : 0]);
     figura.setScale({escala, escala});
-    figura.setPosition({objeto.posicion.x, objeto.posicion.y + 28.0f});
+    figura.setPosition({objeto.posicion.obtenerX(), objeto.posicion.obtenerY() + 28.0f});
     destino.draw(figura);
 }
 
@@ -141,8 +141,8 @@ void AspectoEncuentros::dibujarRespaldo(sf::RenderTarget& destino,
 {
     const bool estacion = objeto.tipo == TipoEncuentro::Estacion;
     const float alto = estacion ? 120.0f : 80.0f;
-    const float izquierda = objeto.posicion.x - 48.0f;
-    const float arriba = objeto.posicion.y + 28.0f - alto;
+    const float izquierda = objeto.posicion.obtenerX() - 48.0f;
+    const float arriba = objeto.posicion.obtenerY() + 28.0f - alto;
     sf::RectangleShape cuerpo({96.0f, alto});
     cuerpo.setPosition({izquierda, arriba});
     cuerpo.setFillColor(sf::Color(60, 69, 76));
@@ -155,13 +155,13 @@ void AspectoEncuentros::dibujarRespaldo(sf::RenderTarget& destino,
         (estacion ? sf::Color(30, 150, 100) : sf::Color(100, 112, 120)));
     destino.draw(panel);
     sf::RectangleShape banda({72.0f, 10.0f});
-    banda.setPosition({izquierda + 12.0f, objeto.posicion.y + 10.0f});
+    banda.setPosition({izquierda + 12.0f, objeto.posicion.obtenerY() + 10.0f});
     banda.setFillColor(sf::Color(210, 155, 40));
     destino.draw(banda);
     if (!objeto.usado)
     {
         sf::RectangleShape luz({12.0f, 6.0f});
-        luz.setPosition({izquierda + 42.0f, objeto.posicion.y});
+        luz.setPosition({izquierda + 42.0f, objeto.posicion.obtenerY()});
         luz.setFillColor(estacion ? sf::Color(85, 235, 165) :
                                    sf::Color(255, 200, 70));
         destino.draw(luz);

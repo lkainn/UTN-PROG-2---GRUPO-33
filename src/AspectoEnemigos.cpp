@@ -22,9 +22,9 @@ constexpr float BASE_VISUAL = 80.0f;
 
 bool formaValida(FormaColision forma)
 {
-    return std::isfinite(forma.x) && std::isfinite(forma.y) &&
-           std::isfinite(forma.ancho) && std::isfinite(forma.alto) &&
-           forma.ancho > 0.0f && forma.alto > 0.0f;
+    return std::isfinite(forma.obtenerX()) && std::isfinite(forma.obtenerY()) &&
+           std::isfinite(forma.obtenerAncho()) && std::isfinite(forma.obtenerAlto()) &&
+           forma.obtenerAncho() > 0.0f && forma.obtenerAlto() > 0.0f;
 }
 }
 
@@ -164,6 +164,7 @@ void AspectoEnemigos::actualizar(const std::vector<Enemigo>& enemigos,
     {
         entrada.second.presente = false;
     }
+    const SistemaColisiones colisiones;
     for (const Enemigo& enemigo : enemigos)
     {
         const FormaColision forma = enemigo.obtenerFormaColision();
@@ -180,11 +181,11 @@ void AspectoEnemigos::actualizar(const std::vector<Enemigo>& enemigos,
         {
             estado.anterior = posicion;
             estado.direccion = obtenerDireccion(
-                jugador.x + jugador.ancho / 2.0f - forma.x - forma.ancho / 2.0f,
-                jugador.y + jugador.alto / 2.0f - forma.y - forma.alto / 2.0f, 1);
+                jugador.obtenerX() + jugador.obtenerAncho() / 2.0f - forma.obtenerX() - forma.obtenerAncho() / 2.0f,
+                jugador.obtenerY() + jugador.obtenerAlto() / 2.0f - forma.obtenerY() - forma.obtenerAlto() / 2.0f, 1);
         }
-        const float x = posicion.x - estado.anterior.x;
-        const float y = posicion.y - estado.anterior.y;
+        const float x = posicion.obtenerX() - estado.anterior.obtenerX();
+        const float y = posicion.obtenerY() - estado.anterior.obtenerY();
         const float distancia = std::hypot(x, y);
         estado.enMovimiento = distancia > 0.001f && distancia < 128.0f;
         if (estado.enMovimiento)
@@ -200,7 +201,7 @@ void AspectoEnemigos::actualizar(const std::vector<Enemigo>& enemigos,
         {
             estado.fase = 0.0f;
         }
-        const bool contacto = SistemaColisiones::hayInterseccion(forma, jugador);
+        const bool contacto = colisiones.hayInterseccion(forma, jugador);
         estado.tiempoContacto = contacto && estado.enContacto ?
             std::fmod(estado.tiempoContacto + segundos, INTERVALO_CONTACTO) : 0.0f;
         estado.enContacto = contacto;
@@ -250,8 +251,8 @@ bool AspectoEnemigos::dibujar(sf::RenderTarget& destino, const Enemigo& enemigo)
         {paquete.celda, paquete.celda}));
     figura.setOrigin(paquete.origen);
     figura.setScale({paquete.escala, paquete.escala});
-    figura.setPosition({forma.x + forma.ancho / 2.0f,
-                        forma.y + forma.alto / 2.0f + BASE_VISUAL});
+    figura.setPosition({forma.obtenerX() + forma.obtenerAncho() / 2.0f,
+                        forma.obtenerY() + forma.obtenerAlto() / 2.0f + BASE_VISUAL});
     destino.draw(figura);
     return true;
 }

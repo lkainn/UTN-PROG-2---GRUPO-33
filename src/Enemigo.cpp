@@ -31,8 +31,8 @@ Enemigo::Enemigo(int _idEnemigo, float _x, float _y, float _ancho, float _alto, 
 // Iniciamos los metodos
 void Enemigo::actualizar(Posicion objetivo, float dt) {
     // 1. Vector que apunta del enemigo hacia el objetivo
-    float dx = objetivo.x - x;
-    float dy = objetivo.y - y;
+    float dx = objetivo.obtenerX() - x;
+    float dy = objetivo.obtenerY() - y;
 
     // 2. Largo de ese vector: la distancia que los separa
     float distancia = std::sqrt(dx * dx + dy * dy);
@@ -46,8 +46,8 @@ void Enemigo::actualizar(Posicion objetivo, float dt) {
             // Llegaria o se pasaria de largo: lo dejamos justo encima del
             // objetivo. Sin esto vibra al llegar, porque cada frame se pasa
             // para un lado y al siguiente vuelve para el otro.
-            x = objetivo.x;
-            y = objetivo.y;
+            x = objetivo.obtenerX();
+            y = objetivo.obtenerY();
         } else {
             // Normalizamos: el vector queda de largo 1, solo direccion
             dx /= distancia;
@@ -61,21 +61,13 @@ void Enemigo::actualizar(Posicion objetivo, float dt) {
 }
 
 Posicion Enemigo::obtenerPosicion()const{ // informa donde esta el enemigo
-    Posicion p;
-    p.x = x;
-    p.y = y;
-    return p;
+    return Posicion(x, y);
 }
 
 // Rectangulo que usa el SistemaColisiones para detectar impactos.
 // x e y son la esquina superior izquierda, igual que en el resto del equipo.
 FormaColision Enemigo::obtenerFormaColision()const{
-    FormaColision forma;
-    forma.x = x;
-    forma.y = y;
-    forma.ancho = ancho;
-    forma.alto = alto;
-    return forma;
+    return FormaColision(x, y, ancho, alto);
 }
 
 // Sirve para saber de que variante es un enemigo ya creado: quien lo dibuja

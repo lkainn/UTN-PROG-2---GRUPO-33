@@ -7,7 +7,7 @@ set "SFML=dependencias\SFML"
 if not exist "bin\Debug" mkdir "bin\Debug"
 "%BIN_COMPILADOR%\g++.exe" -std=c++17 -Wall -Wextra ^
     -Iinclude -I"%SFML%\include" ^
-    pruebas\AspectoJugador.cpp src\AspectoJugador.cpp src\AspectoArmas.cpp src\Jugador.cpp src\ArchivoJugadores.cpp src\ArchivoMejoras.cpp ^
+    pruebas\AspectoJugador.cpp src\TiposCompartidos.cpp src\AspectoJugador.cpp src\AspectoArmas.cpp src\Jugador.cpp src\ArchivoJugadores.cpp src\ArchivoMejoras.cpp ^
     -L"%SFML%\lib" -lsfml-graphics-d -lsfml-window-d -lsfml-system-d ^
     -o bin\Debug\PruebaAspectoJugador.exe
 if errorlevel 1 exit /b 1

@@ -10,7 +10,7 @@ Este acuerdo permite desarrollar los modulos de jugador, enemigos y combate en r
 | `FormaColision` | Rectangulo con posicion `x`, `y` y dimensiones `ancho`, `alto`. |
 | `Recompensa` | Experiencia y chatarra otorgadas al eliminar un enemigo. |
 
-Estas estructuras transportan datos; no reemplazan a las clases `Jugador`, `Enemigo` ni `Proyectil`. Los sistemas no deben leer atributos privados de otras clases para obtener esta informacion. `Posicion` usa las coordenadas del juego en pixeles. En `FormaColision`, `x` e `y` indican la esquina superior izquierda y `ancho` y `alto` son dimensiones no negativas en pixeles. Cada modulo convierte su representacion grafica a este rectangulo al informar una colision.
+Estos tipos transportan datos entre `Jugador`, `Enemigo`, `Proyectil` y los demas modulos. `Posicion` y `FormaColision` exponen metodos `obtenerX()` y `obtenerY()`. Para mover una posicion se usan `desplazar()` o los metodos `establecerX()` y `establecerY()`. El ancho y el alto se fijan al construir `FormaColision` y se consultan con `obtenerAncho()` y `obtenerAlto()`. `Posicion` usa las coordenadas del juego en pixeles. En `FormaColision`, `x` e `y` indican la esquina superior izquierda y `ancho` y `alto` son dimensiones no negativas en pixeles. Cada modulo convierte su representacion grafica a este rectangulo al informar una colision.
 
 ## Capacidades minimas para integrar
 

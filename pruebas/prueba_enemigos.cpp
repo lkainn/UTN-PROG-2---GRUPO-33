@@ -84,9 +84,7 @@ int main() {
 
     // El objetivo simula al jugador. Es solo una coordenada: el modulo de
     // enemigos no conoce la clase Jugador y no tiene por que conocerla.
-    Posicion objetivo;
-    objetivo.x = ANCHO / 2.0f;
-    objetivo.y = ALTO / 2.0f;
+    Posicion objetivo(ANCHO / 2.0f, ALTO / 2.0f);
 
     sf::CircleShape figuraObjetivo(RADIO_OBJETIVO);
     figuraObjetivo.setFillColor(sf::Color(90, 200, 120));
@@ -161,16 +159,16 @@ int main() {
 
         // 3. Mover el objetivo con las flechas, para ver como lo persiguen.
         if (sf::Keyboard::isKeyPressed(sf::Keyboard::Scancode::Left)) {
-            objetivo.x -= VELOCIDAD_OBJETIVO * dt;
+            objetivo.desplazar(-VELOCIDAD_OBJETIVO * dt, 0.0f);
         }
         if (sf::Keyboard::isKeyPressed(sf::Keyboard::Scancode::Right)) {
-            objetivo.x += VELOCIDAD_OBJETIVO * dt;
+            objetivo.desplazar(VELOCIDAD_OBJETIVO * dt, 0.0f);
         }
         if (sf::Keyboard::isKeyPressed(sf::Keyboard::Scancode::Up)) {
-            objetivo.y -= VELOCIDAD_OBJETIVO * dt;
+            objetivo.desplazar(0.0f, -VELOCIDAD_OBJETIVO * dt);
         }
         if (sf::Keyboard::isKeyPressed(sf::Keyboard::Scancode::Down)) {
-            objetivo.y += VELOCIDAD_OBJETIVO * dt;
+            objetivo.desplazar(0.0f, VELOCIDAD_OBJETIVO * dt);
         }
 
         // 4. Toda la logica del modulo pasa por esta unica llamada: genera,
@@ -198,12 +196,12 @@ int main() {
         // 5. Dibujar.
         ventana.clear(sf::Color(28, 31, 36));
 
-        anillo.setPosition({objetivo.x - GestorOleadas::DISTANCIA_APARICION,
-                            objetivo.y - GestorOleadas::DISTANCIA_APARICION});
+        anillo.setPosition({objetivo.obtenerX() - GestorOleadas::DISTANCIA_APARICION,
+                            objetivo.obtenerY() - GestorOleadas::DISTANCIA_APARICION});
         ventana.draw(anillo);
 
-        figuraObjetivo.setPosition({objetivo.x - RADIO_OBJETIVO,
-                                    objetivo.y - RADIO_OBJETIVO});
+        figuraObjetivo.setPosition({objetivo.obtenerX() - RADIO_OBJETIVO,
+                                    objetivo.obtenerY() - RADIO_OBJETIVO});
         ventana.draw(figuraObjetivo);
 
         for (const Enemigo& enemigo : gestor.obtenerEnemigos()) {
@@ -211,8 +209,8 @@ int main() {
             // que se ve es exactamente el rectangulo que usaria el
             // SistemaColisiones.
             const FormaColision forma = enemigo.obtenerFormaColision();
-            figuraEnemigo.setSize({forma.ancho, forma.alto});
-            figuraEnemigo.setPosition({forma.x, forma.y});
+            figuraEnemigo.setSize({forma.obtenerAncho(), forma.obtenerAlto()});
+            figuraEnemigo.setPosition({forma.obtenerX(), forma.obtenerY()});
             figuraEnemigo.setFillColor(
                 colorDeVariante(enemigo.obtenerIdEnemigo()));
 

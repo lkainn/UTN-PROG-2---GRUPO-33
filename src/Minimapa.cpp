@@ -184,8 +184,8 @@ bool Minimapa::dibujarIcono(sf::RenderTarget& destino, int idEnemigo,
 }
 
 float Minimapa::distanciaCuadrada(Posicion a, Posicion b) {
-    const float dx = a.x - b.x;
-    const float dy = a.y - b.y;
+    const float dx = a.obtenerX() - b.obtenerX();
+    const float dy = a.obtenerY() - b.obtenerY();
     return dx * dx + dy * dy;
 }
 
@@ -196,8 +196,8 @@ sf::Vector2f Minimapa::aPantalla(Posicion punto, Posicion jugador,
                                  sf::Vector2f esquina) const {
     const float escala = (LADO / 2.0f) / ALCANCE;
     return sf::Vector2f(
-        esquina.x + LADO / 2.0f + (punto.x - jugador.x) * escala,
-        esquina.y + LADO / 2.0f + (punto.y - jugador.y) * escala);
+        esquina.x + LADO / 2.0f + (punto.obtenerX() - jugador.obtenerX()) * escala,
+        esquina.y + LADO / 2.0f + (punto.obtenerY() - jugador.obtenerY()) * escala);
 }
 
 void Minimapa::dibujarMarca(sf::RenderTarget& destino, sf::Vector2f centro,
@@ -281,8 +281,8 @@ void Minimapa::dibujar(sf::RenderTarget& destino,
         if (!enemigo.estaVivo()) { continue; }
 
         const FormaColision forma = enemigo.obtenerFormaColision();
-        const Posicion centro{forma.x + forma.ancho / 2.0f,
-                              forma.y + forma.alto / 2.0f};
+        const Posicion centro{forma.obtenerX() + forma.obtenerAncho() / 2.0f,
+                              forma.obtenerY() + forma.obtenerAlto() / 2.0f};
         const bool esJefe = enemigo.obtenerIdEnemigo() == 4;
         const bool lejos = distanciaCuadrada(centro, jugador) > alcanceCuadrado;
 

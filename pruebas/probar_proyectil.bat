@@ -11,7 +11,7 @@ if not exist "%COMPILADOR%" (
 if not exist "bin\Debug" mkdir "bin\Debug"
 
 "%COMPILADOR%" -std=c++17 -Wall -Wextra -Iinclude ^
-    pruebas\Proyectil.cpp src\Proyectil.cpp src\SistemaColisiones.cpp ^
+    pruebas\Proyectil.cpp src\TiposCompartidos.cpp src\Proyectil.cpp src\SistemaColisiones.cpp ^
     -o bin\Debug\PruebaProyectil.exe
 
 if errorlevel 1 exit /b 1

@@ -10,7 +10,7 @@ if not exist "%COMPILADOR%\g++.exe" (
 
 if not exist "bin\Debug" mkdir "bin\Debug"
 "%COMPILADOR%\g++.exe" -std=c++17 -Wall -Wextra -Werror -Iinclude ^
-    pruebas\SistemaColisiones.cpp src\SistemaColisiones.cpp ^
+    pruebas\SistemaColisiones.cpp src\TiposCompartidos.cpp src\SistemaColisiones.cpp ^
     -o bin\Debug\PruebaSistemaColisiones.exe
 if errorlevel 1 exit /b 1
 

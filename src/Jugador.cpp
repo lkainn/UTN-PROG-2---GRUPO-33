@@ -41,7 +41,7 @@ Jugador::Jugador() {
     _formaGrafica.setSize({ 48.0f, 48.0f });
     _formaGrafica.setFillColor(sf::Color(50, 200, 50));
     _formaGrafica.setOrigin(_formaGrafica.getGeometricCenter());
-    _formaGrafica.setPosition({ _posicion.x, _posicion.y });
+    _formaGrafica.setPosition({ _posicion.obtenerX(), _posicion.obtenerY() });
 }
 
 void Jugador::procesarEntrada()
@@ -78,20 +78,31 @@ void Jugador::moverEnDireccion(float direccionX, float direccionY)
     {
         return;
     }
-    _posicion.x += direccionX / norma * _velocidad;
-    _posicion.y += direccionY / norma * _velocidad;
+    _posicion.desplazar(direccionX / norma * _velocidad, direccionY / norma * _velocidad);
 }
 
 void Jugador::validarLimites() {
     float radio = _formaGrafica.getSize().x / 2.0f;
 
-    if (_posicion.x - radio < 0.0f) _posicion.x = radio;
+    if (_posicion.obtenerX() - radio < 0.0f)
+    {
+        _posicion.establecerX(radio);
+    }
 
-    if (_posicion.x + radio > Configuracion::ANCHO_VENTANA) _posicion.x = Configuracion::ANCHO_VENTANA - radio;
+    if (_posicion.obtenerX() + radio > Configuracion::ANCHO_VENTANA)
+    {
+        _posicion.establecerX(Configuracion::ANCHO_VENTANA - radio);
+    }
 
-    if (_posicion.y - radio < 0.0f) _posicion.y = radio;
+    if (_posicion.obtenerY() - radio < 0.0f)
+    {
+        _posicion.establecerY(radio);
+    }
 
-    if (_posicion.y + radio > Configuracion::ALTO_VENTANA) _posicion.y = Configuracion::ALTO_VENTANA - radio;
+    if (_posicion.obtenerY() + radio > Configuracion::ALTO_VENTANA)
+    {
+        _posicion.establecerY(Configuracion::ALTO_VENTANA - radio);
+    }
 }
 
 // Sincroniza el grafico; por defecto tambien conserva los limites de la ventana.
@@ -106,7 +117,7 @@ void Jugador::actualizar(bool limitarALaVentana)
     {
         validarLimites();
     }
-    _formaGrafica.setPosition({_posicion.x, _posicion.y});
+    _formaGrafica.setPosition({_posicion.obtenerX(), _posicion.obtenerY()});
 }
 
 void Jugador::recibirDano(int cantidad) {  // Se resta el dano en la variable
@@ -251,7 +262,7 @@ void Jugador::reiniciar() {
     _vida = _vidaMaxima;
     _vivo = true;
     _formaGrafica.setFillColor(sf::Color(50, 200, 50));
-    _formaGrafica.setPosition({_posicion.x, _posicion.y});
+    _formaGrafica.setPosition({_posicion.obtenerX(), _posicion.obtenerY()});
 }
 
 void Jugador::dibujar(sf::RenderWindow& ventana){
@@ -263,7 +274,7 @@ Posicion Jugador::getPosicion() const {
 
 FormaColision Jugador::getFormaColision() const {
     sf::Vector2f tam = _formaGrafica.getSize();
-    return { _posicion.x - tam.x / 2.0f, _posicion.y - tam.y / 2.0f, tam.x, tam.y };
+    return { _posicion.obtenerX() - tam.x / 2.0f, _posicion.obtenerY() - tam.y / 2.0f, tam.x, tam.y };
 }
 
 int Jugador::getVida() const { return _vida; }
@@ -287,7 +298,7 @@ float Jugador::getPorcentajeExperiencia() const {
 
 void Jugador::setPosicion(Posicion pos) {
     _posicion = pos;
-    _formaGrafica.setPosition({ _posicion.x, _posicion.y });
+    _formaGrafica.setPosition({ _posicion.obtenerX(), _posicion.obtenerY() });
 }
 
 void Jugador::cargarEstado(int vida, int nivel, int exp, int chatarra) {  // Asigna la vida, nivel, experiencia y chatarra al personaje. Al cambiar de nivel cambian los topes del juego, se recalcula la salud maxima, la meta de experiencia, si esta vivo y su color

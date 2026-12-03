@@ -37,17 +37,20 @@ bool comprobarReapertura()
     juego.procesarEntradaMenu(Tecla::Enter);
     const auto& enemigos = juego._gestorOleadas.obtenerEnemigos();
     bool correcto = comprobar(juego._estado == Juego::EstadoJuego::Jugando &&
-        juego.jugador.getPosicion().x == -1350.0f && juego.jugador.getPosicion().y == 2450.0f &&
+        juego.jugador.getPosicion().obtenerX() == -1350.0f && juego.jugador.getPosicion().obtenerY() == 2450.0f &&
         juego.jugador.getVida() == 83 && juego.jugador.getExperiencia() == 19 &&
         juego.jugador.getChatarra() == 150 && juego._gestorOleadas.tiempoDePartida() == 31.25f &&
         juego._partida.obtenerDuracionSegundos() == 31 && juego._partida.obtenerPuntaje() == 34 &&
         juego._inventarioArmas.obtenerIdSlot(1) == 3 &&
-        juego._inventarioArmas.obtenerBonificaciones(3).especiales == 1 &&
+        juego._inventarioArmas.obtenerBonificaciones(3).obtenerEspeciales() == 1 &&
         juego.recursosSuelo.size() == 1 && juego.recursosSuelo.front().cantidad == 9 &&
         !juego.armaPrueba.puedeDisparar() && juego.tiempoRestanteDanoContacto == 0.4f,
         "Continuar restaura la partida en otra ejecucion");
+    int primeraParte = 0;
+    int segundaParte = 0;
     correcto &= comprobar(enemigos.size() == 1 && juego._proyectiles.size() == 1 &&
-        juego._proyectiles.front().yaImpacto(enemigos.front().obtenerIdInstancia()) &&
+        juego.obtenerPartesIdEnemigo(enemigos.front(), primeraParte, segundaParte) &&
+        juego._proyectiles.front().yaImpacto(primeraParte, segundaParte) &&
         juego._proyectiles.front().puedeRebotar() &&
         juego._proyectiles.front().obtenerDistanciaRestante() == 600.0f &&
         crearEnemigo(BASICO, 0.0f, 0.0f).obtenerIdInstancia() > enemigos.front().obtenerIdInstancia(),
@@ -99,8 +102,8 @@ bool comprobarGuardadoPendiente()
     correcto &= comprobar(estacion._estado == Juego::EstadoJuego::Jugando &&
         estacion._estacionSeleccionada != nullptr && estacion._estacionMejoras.menuAbierto() &&
         estacion.jugador.getChatarra() == saldoAntes - estacion._estacionMejoras.obtenerCosto() &&
-        oferta.idArma == ofertaCargada.idArma && oferta.rareza == ofertaCargada.rareza &&
-        oferta.especial == ofertaCargada.especial, "reanudar conserva la compra y sus ofertas");
+        oferta.obtenerIdArma() == ofertaCargada.obtenerIdArma() && oferta.obtenerRareza() == ofertaCargada.obtenerRareza() &&
+        oferta.esEspecial() == ofertaCargada.esEspecial(), "reanudar conserva la compra y sus ofertas");
     estacion.manejarEscape();
     correcto &= comprobar(estacion.jugador.getChatarra() == saldoAntes &&
         !estacion._estacionMejoras.menuAbierto(), "cancelar la compra restaurada reembolsa una sola vez");
@@ -167,8 +170,8 @@ int main(int argc, char* argv[])
     const Posicion posicion = juego.jugador.getPosicion();
     const auto enemigos = juego._gestorOleadas.obtenerEnemigos().size();
     juego.actualizar();
-    correcto &= comprobar(juego.jugador.getPosicion().x == posicion.x &&
-                          juego.jugador.getPosicion().y == posicion.y &&
+    correcto &= comprobar(juego.jugador.getPosicion().obtenerX() == posicion.obtenerX() &&
+                          juego.jugador.getPosicion().obtenerY() == posicion.obtenerY() &&
                           juego._gestorOleadas.obtenerEnemigos().size() == enemigos &&
                           juego._proyectiles.empty(), "menu no avanza combate");
     juego._escenario.actualizar({-2000.0f, 4000.0f});
@@ -216,8 +219,8 @@ int main(int argc, char* argv[])
     const float tiempoRanking = juego._gestorOleadas.tiempoDePartida();
     juego.actualizar();
     correcto &= comprobar(juego._gestorOleadas.tiempoDePartida() == tiempoRanking &&
-                          juego.jugador.getPosicion().x == posicion.x &&
-                          juego.jugador.getPosicion().y == posicion.y,
+                          juego.jugador.getPosicion().obtenerX() == posicion.obtenerX() &&
+                          juego.jugador.getPosicion().obtenerY() == posicion.obtenerY(),
                           "ranking no avanza combate");
     juego.dibujar();
     juego.dibujar();
@@ -278,14 +281,14 @@ int main(int argc, char* argv[])
         juego.actualizar();
         juego.dibujar();
     }
-    correcto &= comprobar(juego.jugador.getPosicion().x == posicionPausa.x &&
-                          juego.jugador.getPosicion().y == posicionPausa.y &&
+    correcto &= comprobar(juego.jugador.getPosicion().obtenerX() == posicionPausa.obtenerX() &&
+                          juego.jugador.getPosicion().obtenerY() == posicionPausa.obtenerY() &&
                           juego.jugador.getVida() == vidaPausa &&
                           juego.jugador.getChatarra() == chatarraPausa &&
                           juego._inventarioArmas.obtenerIdSlot(0) == armaPausa &&
                           juego._gestorOleadas.tiempoDePartida() == tiempoPausa &&
                           juego._proyectiles.size() == 1 &&
-                          juego._proyectiles.front().obtenerPosicion().x == 500.0f &&
+                          juego._proyectiles.front().obtenerPosicion().obtenerX() == 500.0f &&
                           !juego.armaPrueba.puedeDisparar() &&
                           juego.tiempoRestanteDanoContacto == 0.4f,
                           "pausa conserva partida, proyectil y recargas");
@@ -339,8 +342,11 @@ int main(int argc, char* argv[])
     juego._proyectiles.front() = Proyectil({500.0f, 400.0f}, 100.0f, 0.0f, 8.0f, 4.0f, 10, 1, 2);
     juego._proyectiles.front().limitarAlcance(600.0f);
     juego._proyectiles.front().configurarRebotes(2);
-    juego._proyectiles.front().registrarImpacto(
-        juego._gestorOleadas.obtenerEnemigos().front().obtenerIdInstancia());
+    int primeraParte = 0;
+    int segundaParte = 0;
+    correcto &= comprobar(juego.obtenerPartesIdEnemigo(juego._gestorOleadas.obtenerEnemigos().front(),
+        primeraParte, segundaParte) && juego._proyectiles.front().registrarImpacto(primeraParte, segundaParte),
+        "registrar el impacto del enemigo antes de guardar");
     juego.recursosSuelo = {{Juego::TipoRecurso::Experiencia, 9, {110.0f, 120.0f}}};
     juego.manejarEscape();
     juego.procesarEntradaMenu(Tecla::Down);

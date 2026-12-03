@@ -4,6 +4,8 @@ class ArchivoPartidaEnCurso;
 
 #include "Proyectil.h"
 
+#include <vector>
+
 class Arma {
 public:
     bool transferirEstado(ArchivoPartidaEnCurso& archivo);

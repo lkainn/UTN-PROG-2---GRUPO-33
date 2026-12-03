@@ -53,8 +53,8 @@ int main()
         const Posicion boca = juego._aspectoArmas.obtenerPuntaEnMano(mano,
             juego._angulosArmas[slot], juego._inventarioArmas.obtenerIdSlot(slot), juego._armasReflejadas[slot]);
         const FormaColision bala = juego._proyectiles[slot].obtenerFormaColision();
-        correcto &= comprobar(std::hypot(anclaje.x - mano.x, anclaje.y - mano.y) < 0.001f &&
-            std::hypot(bala.x + bala.ancho / 2.0f - boca.x, bala.y + bala.alto / 2.0f - boca.y) < 0.001f,
+        correcto &= comprobar(std::hypot(anclaje.obtenerX() - mano.obtenerX(), anclaje.obtenerY() - mano.obtenerY()) < 0.001f &&
+            std::hypot(bala.obtenerX() + bala.obtenerAncho() / 2.0f - boca.obtenerX(), bala.obtenerY() + bala.obtenerAlto() / 2.0f - boca.obtenerY()) < 0.001f,
             "cada slot dispara desde el arma de su propia mano");
     }
     juego.actualizarArmas(0.13f);
@@ -66,27 +66,29 @@ int main()
     const std::size_t disparosAntes = juego._proyectiles.size();
     const Posicion centroApuntado = juego.jugador.getPosicion();
     enemigos.clear();
-    enemigos.emplace_back(1, centroApuntado.x - 28, centroApuntado.y - 228,
+    enemigos.emplace_back(1, centroApuntado.obtenerX() - 28, centroApuntado.obtenerY() - 228,
         56, 56, 0, 100, 10, "Objetivo", 5, 3);
     juego.actualizarDisparoAutomatico();
     const Posicion vista = juego._aspectoJugador.obtenerDireccionVista();
-    correcto &= comprobar(std::abs(vista.x) < 0.001f && vista.y < -0.99f &&
+    correcto &= comprobar(std::abs(vista.obtenerX()) < 0.001f && vista.obtenerY() < -0.99f &&
         juego._proyectiles.size() == disparosAntes, "rig orientado hacia arriba aunque ambas armas esten recargando");
     for (std::size_t slot = 0; slot < 2; ++slot)
     {
         const Posicion boca = juego._aspectoArmas.obtenerPuntaEnMano(juego.obtenerAnclajeArma(slot),
             juego._angulosArmas[slot], juego._inventarioArmas.obtenerIdSlot(slot), juego._armasReflejadas[slot]);
-        const float x = centroApuntado.x - boca.x;
-        const float y = centroApuntado.y - 200 - boca.y;
+        const float x = centroApuntado.obtenerX() - boca.obtenerX();
+        const float y = centroApuntado.obtenerY() - 200 - boca.obtenerY();
         const float angulo = juego._angulosArmas[slot];
         correcto &= comprobar(std::abs(x * std::sin(angulo) - y * std::cos(angulo)) < 0.002f,
             "ambas armas siguen el objetivo con los anclajes de la nueva pose durante recarga");
     }
 
     juego.iniciarNuevaPartida();
-    juego._inventarioArmas._slots = {{3, 2}};
+    correcto &= comprobar(juego._inventarioArmas.aplicarOferta({2, RarezaMejora::Comun, false}) &&
+        juego._inventarioArmas.aplicarOferta({3, RarezaMejora::Comun, false}, true),
+        "equipar las dos armas mediante el inventario");
     enemigos.clear();
-    enemigos.emplace_back(1, centroApuntado.x + 472, centroApuntado.y - 28,
+    enemigos.emplace_back(1, centroApuntado.obtenerX() + 472, centroApuntado.obtenerY() - 28,
         56, 56, 0, 100, 10, "Objetivo", 5, 3);
     juego.actualizarDisparoAutomatico();
     correcto &= comprobar(juego._proyectiles.size() == 1 && juego._proyectiles[0].obtenerIdArma() == 2,
@@ -95,20 +97,20 @@ int main()
     {
         const Posicion boca = juego._aspectoArmas.obtenerPuntaEnMano(juego.obtenerAnclajeArma(slot),
             juego._angulosArmas[slot], juego._inventarioArmas.obtenerIdSlot(slot), juego._armasReflejadas[slot]);
-        const float x = centroApuntado.x + 500 - boca.x;
-        const float y = centroApuntado.y - boca.y;
+        const float x = centroApuntado.obtenerX() + 500 - boca.obtenerX();
+        const float y = centroApuntado.obtenerY() - boca.obtenerY();
         const float angulo = juego._angulosArmas[slot];
         correcto &= comprobar(std::abs(x * std::sin(angulo) - y * std::cos(angulo)) < 0.003f,
             "las dos manos apuntan al objetivo comun incluso con alcances distintos");
     }
     enemigos.clear();
-    const Posicion desplazada{centroApuntado.x - 5, centroApuntado.y};
+    const Posicion desplazada{centroApuntado.obtenerX() - 5, centroApuntado.obtenerY()};
     juego._aspectoJugador.reiniciar(centroApuntado);
     juego.jugador.setPosicion(desplazada);
     juego.jugador.actualizar(false);
     juego._aspectoJugador.actualizar(desplazada);
     juego.actualizarDisparoAutomatico();
-    correcto &= comprobar(juego._aspectoJugador.obtenerDireccionVista().x < -0.99f &&
+    correcto &= comprobar(juego._aspectoJugador.obtenerDireccionVista().obtenerX() < -0.99f &&
         std::cos(juego._angulosArmas[0]) < -0.99f && std::cos(juego._angulosArmas[1]) < -0.99f,
         "sin enemigos, el cuerpo y ambas armas siguen la direccion de movimiento");
 
@@ -120,48 +122,59 @@ int main()
     for (int idArma = 1; idArma <= 4; ++idArma)
     {
         juego.iniciarNuevaPartida();
-        juego._inventarioArmas._slots = {{idArma, 0}};
+        std::size_t slot = 0;
+        if (idArma != 1)
+        {
+            correcto &= comprobar(juego._inventarioArmas.aplicarOferta({idArma, RarezaMejora::Comun, false}),
+                "equipar el arma que se va a probar");
+            slot = 1;
+        }
         for (int direccion = 0; direccion < 4; ++direccion)
         {
             const float angulo = direccion * 1.5707963268f;
             const Posicion centro = juego.jugador.getPosicion();
             enemigos.clear();
-            enemigos.emplace_back(1, centro.x + std::cos(angulo) * 200.0f - 28.0f,
-                centro.y + std::sin(angulo) * 200.0f - 28.0f,
+            enemigos.emplace_back(1, centro.obtenerX() + std::cos(angulo) * 200.0f - 28.0f,
+                centro.obtenerY() + std::sin(angulo) * 200.0f - 28.0f,
                 56.0f, 56.0f, 0.0f, 100, 10, "Objetivo", 5, 3);
             juego._proyectiles.clear();
             juego.obtenerArmaPorId(idArma).reiniciar();
             juego.actualizarDisparoAutomatico();
-            correcto &= comprobar(!juego._proyectiles.empty(), "disparo en todas las direcciones");
-            if (!juego._proyectiles.empty())
+            std::size_t indice = 0;
+            while (indice < juego._proyectiles.size() && juego._proyectiles[indice].obtenerIdArma() != idArma)
             {
-                const Proyectil& proyectil = juego._proyectiles.front();
+                ++indice;
+            }
+            correcto &= comprobar(indice < juego._proyectiles.size(), "disparo en todas las direcciones");
+            if (indice < juego._proyectiles.size())
+            {
+                const Proyectil& proyectil = juego._proyectiles[indice];
                 const FormaColision forma = proyectil.obtenerFormaColision();
-                const Posicion mano = juego.obtenerAnclajeArma(0);
+                const Posicion mano = juego.obtenerAnclajeArma(slot);
                 const Posicion punta = juego._aspectoArmas.obtenerPuntaEnMano(
-                    mano, juego._angulosArmas[0], idArma, juego._armasReflejadas[0]);
-                correcto &= comprobar(std::hypot(forma.x + forma.ancho / 2.0f - punta.x,
-                    forma.y + forma.alto / 2.0f - punta.y) < 0.001f &&
-                    std::hypot(punta.x - mano.x, punta.y - mano.y) > 10.0f,
+                    mano, juego._angulosArmas[slot], idArma, juego._armasReflejadas[slot]);
+                correcto &= comprobar(std::hypot(forma.obtenerX() + forma.obtenerAncho() / 2.0f - punta.obtenerX(),
+                    forma.obtenerY() + forma.obtenerAlto() / 2.0f - punta.obtenerY()) < 0.001f &&
+                    std::hypot(punta.obtenerX() - mano.obtenerX(), punta.obtenerY() - mano.obtenerY()) > 10.0f,
                     "la bala nace en la boca del arma sostenida");
-                const float haciaObjetivoX = centro.x + std::cos(angulo) * 200.0f - punta.x;
-                const float haciaObjetivoY = centro.y + std::sin(angulo) * 200.0f - punta.y;
-                const float eje = juego._angulosArmas[0];
+                const float haciaObjetivoX = centro.obtenerX() + std::cos(angulo) * 200.0f - punta.obtenerX();
+                const float haciaObjetivoY = centro.obtenerY() + std::sin(angulo) * 200.0f - punta.obtenerY();
+                const float eje = juego._angulosArmas[slot];
                 correcto &= comprobar(std::abs(haciaObjetivoX * std::sin(eje) -
                     haciaObjetivoY * std::cos(eje)) < 0.001f &&
                     haciaObjetivoX * std::cos(eje) + haciaObjetivoY * std::sin(eje) > 0.0f,
                     "el rayo desde la boca coincide con el objetivo al apuntar desde la mano");
             }
             const Posicion puntaRespaldo = respaldo.obtenerPunta(centro, angulo, idArma);
-            correcto &= comprobar(std::isfinite(puntaRespaldo.x) && std::isfinite(puntaRespaldo.y) &&
-                std::hypot(puntaRespaldo.x - centro.x, puntaRespaldo.y - centro.y) > 30.0f,
+            correcto &= comprobar(std::isfinite(puntaRespaldo.obtenerX()) && std::isfinite(puntaRespaldo.obtenerY()) &&
+                std::hypot(puntaRespaldo.obtenerX() - centro.obtenerX(), puntaRespaldo.obtenerY() - centro.obtenerY()) > 30.0f,
                 "boca valida sin textura y con giro");
             const Posicion anclaje{80.0f + direccion * 160.0f, 75.0f + (idArma - 1) * 150.0f};
             juego._aspectoArmas.dibujar(muestra, anclaje, angulo, idArma);
             const Posicion boca = juego._aspectoArmas.obtenerPunta(anclaje, angulo, idArma);
             sf::CircleShape marca(1.5f);
             marca.setOrigin({1.5f, 1.5f});
-            marca.setPosition({boca.x, boca.y});
+            marca.setPosition({boca.obtenerX(), boca.obtenerY()});
             marca.setFillColor(sf::Color::Red);
             muestra.draw(marca);
         }
@@ -250,7 +263,7 @@ int main()
     juego.actualizarEnemigos(1.0f);
     juego._gestorOleadas.danarATodos(9999);
     juego.actualizarEnemigos(0.0f);
-    enemigos.push_back(crearEnemigo(BASICO, centro.x + 200.0f, centro.y));
+    enemigos.push_back(crearEnemigo(BASICO, centro.obtenerX() + 200.0f, centro.obtenerY()));
     juego._proyectiles.clear();
     juego.actualizar();
     correcto &= comprobar(juego._estado == Juego::EstadoJuego::Jugando &&

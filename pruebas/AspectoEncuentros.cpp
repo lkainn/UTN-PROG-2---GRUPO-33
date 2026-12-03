@@ -132,7 +132,7 @@ int main()
         sf::Text etiqueta(fuente, ETIQUETAS[indice], 20);
         const sf::FloatRect area = etiqueta.getLocalBounds();
         etiqueta.setOrigin({area.position.x + area.size.x / 2.0f, area.position.y});
-        etiqueta.setPosition({OBJETOS[indice].posicion.x, 250.0f});
+        etiqueta.setPosition({OBJETOS[indice].posicion.obtenerX(), 250.0f});
         etiqueta.setOutlineColor(sf::Color::Black);
         etiqueta.setOutlineThickness(1.0f);
         vista.draw(etiqueta);
