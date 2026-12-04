@@ -44,7 +44,7 @@ bool comprobar(bool condicion, const char* caso)
     return condicion;
 }
 
-bool mismasOfertas(const std::array<OfertaArma, 3>& antes, const EstacionMejoras& estacion)
+bool mismasOfertas(const std::vector<OfertaArma>& antes, const EstacionMejoras& estacion)
 {
     for (std::size_t indice = 0; indice < 3; ++indice)
     {
@@ -128,8 +128,8 @@ int main()
         "reabrir misma estacion no resortea");
 
     // Ofertas fijas para verificar cada transaccion sin depender de la semilla.
-    juego._estacionMejoras._ofertas = {{{1, RarezaMejora::Comun, false},
-        {2, RarezaMejora::Legendaria, true}, {3, RarezaMejora::Epica, true}}};
+    juego._estacionMejoras._ofertas = {{1, RarezaMejora::Comun, false},
+        {2, RarezaMejora::Legendaria, true}, {3, RarezaMejora::Epica, true}};
     correcto &= comprobar(guardarVista(juego, obtenerCarpetaSalidasPrueba() + "/estacion_ofertas.png"), "captura del menu de ofertas");
     juego.elegirMejoraEstacion(1);
     juego.elegirMejoraEstacion(1);

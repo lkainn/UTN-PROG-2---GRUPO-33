@@ -89,8 +89,15 @@ int main()
     {
         correcto &= comprobar(iguales(estacion.obtenerOferta(indice), ofertas[indice]), "cancelacion conserva ofertas");
     }
+    char descripcion[160] = "texto anterior";
     correcto &= comprobar(generador == estadoGenerador && !estacion.obtenerOferta(3).esValida() &&
-        estacion.describirOpcion(3, "").empty(), "reabrir no resortea e indice invalido es seguro");
+        !estacion.describirOpcion(3, "Arma", descripcion, sizeof(descripcion)) && descripcion[0] == '\0',
+        "reabrir no resortea e indice invalido es seguro");
+    char corto[5] = "prev";
+    correcto &= comprobar(estacion.describirOpcion(0, "Arma", descripcion, sizeof(descripcion)) &&
+        std::string(descripcion).find("Arma - ") == 0 &&
+        !estacion.describirOpcion(0, "Arma", corto, sizeof(corto)) && corto[0] == '\0',
+        "descripcion valida y rechazo de un arreglo demasiado corto");
     estacion.cancelarCompra();
     estacion.abrirMenu(inventario, generador);
     for (std::size_t indice = 0; indice < 3; ++indice)
@@ -100,7 +107,8 @@ int main()
     estacion.cancelarCompra();
     estacion.establecerPosicion({-1.0f, -1.0f});
     estacion.abrirMenu(inicial, generador);
-    correcto &= comprobar(estacion._ofertasGuardadas.count({-1, -1}) == 1, "clave de zona negativa usa floor");
+    correcto &= comprobar(!estacion._ofertasGuardadas.empty() &&
+        estacion._ofertasGuardadas[0].correspondeA(-1, -1), "clave de zona negativa usa floor");
     estacion._costo = std::numeric_limits<int>::max();
     correcto &= comprobar(estacion.confirmarEleccion(0, inicial) &&
         estacion.obtenerCosto() == std::numeric_limits<int>::max(), "precio no desborda");

@@ -1400,13 +1400,15 @@ void Juego::dibujarMenuEstacion()
     sf::Text inventario(fuenteDanio, slots, 22);
     inventario.setPosition({300.0f, 315.0f});
     ventana.draw(inventario);
+    char descripcion[160] = {};
     if (_opcionReemplazo < 3)
     {
         const BonificacionesArma bonos = _inventarioArmas.obtenerBonificaciones(1);
         const OfertaArma oferta = _estacionMejoras.obtenerOferta(_opcionReemplazo);
+        _estacionMejoras.describirOpcion(_opcionReemplazo, obtenerNombreArma(oferta.obtenerIdArma()),
+                                        descripcion, sizeof(descripcion));
         sf::Text advertencia(fuenteDanio,
-            "REEMPLAZAR PISTOLA: ELECCION DEFINITIVA\n\n" +
-            _estacionMejoras.describirOpcion(_opcionReemplazo, obtenerNombreArma(oferta.obtenerIdArma())) +
+            std::string("REEMPLAZAR PISTOLA: ELECCION DEFINITIVA\n\n") + descripcion +
             "\n\nPerdes la pistola y sus mejoras: +" + std::to_string(bonos.obtenerPorcentajeDano()) +
             "% dano, +" + std::to_string(bonos.obtenerPorcentajeCadencia()) + "% cadencia, " +
             std::to_string(bonos.obtenerEspeciales()) + " proyectiles extra.\n" +
@@ -1426,8 +1428,9 @@ void Juego::dibujarMenuEstacion()
         tarjeta.setOutlineThickness(2.0f);
         tarjeta.setOutlineColor(obtenerColorRareza(oferta.obtenerRareza()));
         ventana.draw(tarjeta);
-        sf::Text texto(fuenteDanio, std::to_string(i + 1) + "   " +
-                        _estacionMejoras.describirOpcion(i, obtenerNombreArma(oferta.obtenerIdArma())), 24);
+        _estacionMejoras.describirOpcion(i, obtenerNombreArma(oferta.obtenerIdArma()),
+                                        descripcion, sizeof(descripcion));
+        sf::Text texto(fuenteDanio, std::to_string(i + 1) + "   " + descripcion, 24);
         texto.setPosition({325.0f, 399.0f + i * 135.0f});
         texto.setFillColor(obtenerColorRareza(oferta.obtenerRareza()));
         ventana.draw(texto);
