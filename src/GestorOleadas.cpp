@@ -57,11 +57,18 @@ GestorOleadas::GestorOleadas()
       generador(0x135288du),
       // Las estadisticas de cada variante salen de datos/Enemigos.dat. Se lee
       // una sola vez, al empezar: durante la partida no se vuelve al disco.
-      catalogo(ArchivoEnemigos().leerCatalogo()),
+      catalogo(),
+      _catalogoDisponible(false),
       totalEliminados(0),
       jefeGenerado(false),
       jefeDerrotado(false),
       idInstanciaJefe(0) {
+    ArchivoEnemigos archivo;
+    _catalogoDisponible = archivo.leerCatalogo(catalogo);
+}
+
+bool GestorOleadas::catalogoDisponible() const {
+    return _catalogoDisponible;
 }
 
 void GestorOleadas::actualizar(Posicion posicionJugador, float dt) {
@@ -81,7 +88,12 @@ void GestorOleadas::actualizar(Posicion posicionJugador, float dt) {
 }
 
 void GestorOleadas::reiniciar() {
-    catalogo = ArchivoEnemigos().leerCatalogo();
+    ArchivoEnemigos archivo;
+    std::vector<RegistroEnemigo> nuevoCatalogo;
+    if (archivo.leerCatalogo(nuevoCatalogo)) {
+        catalogo = nuevoCatalogo;
+        _catalogoDisponible = true;
+    }
     enemigos.clear();
     tiempoPartida = 0.0f;
     tiempoAcumulado = 0.0f;
@@ -205,11 +217,11 @@ TipoEnemigo GestorOleadas::variantePorAparecer()
 {
     std::array<TipoEnemigo, 3> candidatas{{BASICO}};
     int cantidad = 1;
-    if (tiempoPartida >= SEGUNDOS_APARECE_RAPIDO && catalogo[RAPIDO].eliminado == 0)
+    if (tiempoPartida >= SEGUNDOS_APARECE_RAPIDO && !catalogo[RAPIDO].estaEliminado())
     {
         candidatas[cantidad++] = RAPIDO;
     }
-    if (tiempoPartida >= SEGUNDOS_APARECE_RESISTENTE && catalogo[RESISTENTE].eliminado == 0)
+    if (tiempoPartida >= SEGUNDOS_APARECE_RESISTENTE && !catalogo[RESISTENTE].estaEliminado())
     {
         candidatas[cantidad++] = RESISTENTE;
     }
@@ -228,15 +240,15 @@ Enemigo GestorOleadas::fabricar(TipoEnemigo tipo, float x, float y) const
         const double minutosInfinitos = jefeDerrotado
             ? (static_cast<double>(tiempoPartida) - SEGUNDOS_DIFICULTAD_MAXIMA) / 60.0
             : 0.0;
-        registro.vida = escalarEstadistica(registro.vida,
-            AUMENTO_MAXIMO_VIDA * progreso + AUMENTO_VIDA_POR_MINUTO_INFINITO * minutosInfinitos);
-        registro.dano = escalarEstadistica(registro.dano,
-            AUMENTO_MAXIMO_DANO * progreso + AUMENTO_DANO_POR_MINUTO_INFINITO * minutosInfinitos);
+        registro.establecerVida(escalarEstadistica(registro.obtenerVida(),
+            AUMENTO_MAXIMO_VIDA * progreso + AUMENTO_VIDA_POR_MINUTO_INFINITO * minutosInfinitos));
+        registro.establecerDano(escalarEstadistica(registro.obtenerDano(),
+            AUMENTO_MAXIMO_DANO * progreso + AUMENTO_DANO_POR_MINUTO_INFINITO * minutosInfinitos));
         const double aumentoVelocidad = std::min(TOPE_VELOCIDAD_INFINITA,
             AUMENTO_MAXIMO_VELOCIDAD * progreso + AUMENTO_VELOCIDAD_POR_MINUTO_INFINITO * minutosInfinitos);
-        const double velocidad = registro.velocidad * (1.0 + aumentoVelocidad);
-        registro.velocidad = static_cast<float>(
-            std::min(velocidad, static_cast<double>(std::numeric_limits<float>::max())));
+        const double velocidad = registro.obtenerVelocidad() * (1.0 + aumentoVelocidad);
+        registro.establecerVelocidad(static_cast<float>(
+            std::min(velocidad, static_cast<double>(std::numeric_limits<float>::max()))));
     }
     return crearEnemigoDesdeCatalogo(registro, x, y);
 }

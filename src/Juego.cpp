@@ -120,7 +120,7 @@ Juego::Juego()
 {
     ArchivoArmas archivo;
     std::vector<RegistroArma> catalogoArmas;
-    if (!archivo.leerCatalogo(catalogoArmas))
+    if (!archivo.leerCatalogo(catalogoArmas) || !_gestorOleadas.catalogoDisponible())
     {
         return;
     }
@@ -327,9 +327,9 @@ void Juego::actualizarPartida(float segundos)
         _partidaGuardada = historial.agregar(_partida);
         ArchivoJugadores archivoJugador;
         RegistroJugador perfil = archivoJugador.leer();
-        perfil.puntajeMaximo = std::max(perfil.puntajeMaximo, _partida.obtenerPuntaje());
-        perfil.nivelMaximo = std::max(perfil.nivelMaximo, jugador.getNivel());
-        perfil.chatarraTotal = jugador.getChatarra();
+        perfil.establecerPuntajeMaximo(std::max(perfil.obtenerPuntajeMaximo(), _partida.obtenerPuntaje()));
+        perfil.establecerNivelMaximo(std::max(perfil.obtenerNivelMaximo(), jugador.getNivel()));
+        perfil.establecerChatarraTotal(jugador.getChatarra());
         archivoJugador.guardar(perfil);
         _estado = EstadoJuego::Resultado;
         _opcionMenu = 0;
@@ -1820,7 +1820,7 @@ void Juego::cargarRanking()
     {
         for (std::size_t j = i + 1; j < _ranking.size(); ++j)
         {
-            if (_ranking[j].puntaje > _ranking[i].puntaje)
+            if (_ranking[j].obtenerPuntaje() > _ranking[i].obtenerPuntaje())
             {
                 std::swap(_ranking[i], _ranking[j]);
             }
@@ -1875,13 +1875,13 @@ void Juego::dibujarRanking()
         for (std::size_t indice = 0; indice < cantidad; ++indice)
         {
             const RegistroPartida& partida = _ranking[indice];
-            const int minutos = partida.duracionSegundos / 60;
-            const int segundos = partida.duracionSegundos % 60;
+            const int minutos = partida.obtenerDuracionSegundos() / 60;
+            const int segundos = partida.obtenerDuracionSegundos() % 60;
             const std::string tiempo = std::to_string(minutos) + ":" +
                 (segundos < 10 ? "0" : "") + std::to_string(segundos);
             const std::array<std::string, 5> valores{{std::to_string(indice + 1),
-                std::to_string(partida.puntaje), std::to_string(partida.nivelAlcanzado),
-                tiempo, partida.victoria ? "Victoria" : "Derrota"}};
+                std::to_string(partida.obtenerPuntaje()), std::to_string(partida.obtenerNivelAlcanzado()),
+                tiempo, partida.fueVictoria() ? "Victoria" : "Derrota"}};
             texto.setFillColor(indice == 0 ? sf::Color(255, 190, 55) : sf::Color(220, 230, 235));
             for (std::size_t columna = 0; columna < valores.size(); ++columna)
             {

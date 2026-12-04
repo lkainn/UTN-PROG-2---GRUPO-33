@@ -89,6 +89,7 @@ class GestorOleadas {
         void danarATodos(int cantidad);
 
         // Consultas para la interfaz y para la clase Partida.
+        bool catalogoDisponible() const;
         float tiempoDePartida() const;   // segundos desde que empezo
         int oleadaActual() const;        // 1, 2, 3... un numero por tramo
         float intervaloActual() const;   // cada cuanto aparece uno ahora
@@ -109,6 +110,7 @@ class GestorOleadas {
 
         // Estadisticas de cada variante, leidas una sola vez al empezar.
         std::vector<RegistroEnemigo> catalogo;
+        bool _catalogoDisponible;
 
         int totalEliminados;        // acumulado de la partida
 

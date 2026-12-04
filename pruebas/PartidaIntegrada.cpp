@@ -275,8 +275,8 @@ int main()
     juego.procesarEntradaMenu(sf::Keyboard::Scancode::I);
     const auto registros = historial.leerTodas();
     correcto &= comprobar(juego._estado == Juego::EstadoJuego::Resultado &&
-        !juego.puedeContinuarEnInfinito() && registros.size() == 1 && registros[0].victoria &&
-        registros[0].puntaje == 5060 && registros[0].duracionSegundos == tiempoFinal,
+        !juego.puedeContinuarEnInfinito() && registros.size() == 1 && registros[0].fueVictoria() &&
+        registros[0].obtenerPuntaje() == 5060 && registros[0].obtenerDuracionSegundos() == tiempoFinal,
         "morir en infinito termina la partida y conserva una sola victoria");
     juego.procesarEntradaMenu(sf::Keyboard::Scancode::Escape);
     correcto &= comprobar(juego._estado == Juego::EstadoJuego::Menu, "resultado vuelve al menu");
@@ -301,14 +301,14 @@ int main()
         "derrota tiene prioridad si jefe y jugador mueren juntos");
     ArchivoJugadores archivoPerfil;
     const RegistroJugador perfilGuardado = archivoPerfil.leer();
-    const int vidaPerfil = 100 + (perfilGuardado.nivelMaximo - 1) * 20;
-    correcto &= comprobar(historial.cantidadRegistros() == 2 && perfilGuardado.puntajeMaximo == 5060,
+    const int vidaPerfil = 100 + (perfilGuardado.obtenerNivelMaximo() - 1) * 20;
+    correcto &= comprobar(historial.cantidadRegistros() == 2 && perfilGuardado.obtenerPuntajeMaximo() == 5060,
         "derrota agrega historial y conserva el mejor puntaje anterior");
     juego.procesarEntradaMenu(sf::Keyboard::Scancode::Enter);
     correcto &= comprobar(juego._estado == Juego::EstadoJuego::Jugando &&
         juego.jugador.getVidaMaxima() == vidaPerfil && juego.jugador.getVida() == vidaPerfil &&
-        juego.jugador.getNivel() == perfilGuardado.nivelMaximo && juego.jugador.getExperiencia() == 0 &&
-        juego.jugador.getChatarra() == perfilGuardado.chatarraTotal && juego._inventarioArmas.obtenerIdSlot(0) == 1 &&
+        juego.jugador.getNivel() == perfilGuardado.obtenerNivelMaximo() && juego.jugador.getExperiencia() == 0 &&
+        juego.jugador.getChatarra() == perfilGuardado.obtenerChatarraTotal() && juego._inventarioArmas.obtenerIdSlot(0) == 1 &&
         juego._inventarioArmas.obtenerIdSlot(1) == 0 && juego._costoCofre == 15 &&
         juego._estacionMejoras.obtenerCosto() == 10 && juego._proyectiles.empty() &&
         juego.recursosSuelo.empty() && juego._gestorOleadas.cantidadEnemigos() == 0 &&

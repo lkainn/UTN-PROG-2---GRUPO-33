@@ -63,14 +63,14 @@ int main(int cantidadArgumentos, char** argumentos)
         return 1;
     }
     ArchivoJugadores perfiles;
-    correcto &= comprobar(perfiles.leer().nivelMaximo == 1, "perfil ausente usa valores iniciales");
-    correcto &= comprobar(perfiles.guardar({4, 123, 200}), "guardar perfil");
-    correcto &= comprobar(perfiles.leer().puntajeMaximo == 123, "leer perfil");
-    correcto &= comprobar(!perfiles.guardar({-1, 0, 0}) && perfiles.leer().nivelMaximo == 4,
+    correcto &= comprobar(perfiles.leer().obtenerNivelMaximo() == 1, "perfil ausente usa valores iniciales");
+    correcto &= comprobar(perfiles.guardar(RegistroJugador(4, 123, 200)), "guardar perfil");
+    correcto &= comprobar(perfiles.leer().obtenerPuntajeMaximo() == 123, "leer perfil");
+    correcto &= comprobar(!perfiles.guardar(RegistroJugador(-1, 0, 0)) && perfiles.leer().obtenerNivelMaximo() == 4,
         "perfil invalido no pisa el existente");
-    correcto &= comprobar(escribirIncompleto("Jugadores.dat") && perfiles.leer().nivelMaximo == 1,
+    correcto &= comprobar(escribirIncompleto("Jugadores.dat") && perfiles.leer().obtenerNivelMaximo() == 1,
         "perfil truncado no carga bytes parciales");
-    correcto &= comprobar(perfiles.guardar({4, 123, 200}), "restaurar perfil de prueba");
+    correcto &= comprobar(perfiles.guardar(RegistroJugador(4, 123, 200)), "restaurar perfil de prueba");
     ArchivoMejoras mejoras;
     auto catalogo = mejoras.leerCatalogo();
     correcto &= comprobar(catalogo.size() == 3, "catalogo de mejoras inicial");
@@ -85,7 +85,7 @@ int main(int cantidadArgumentos, char** argumentos)
     correcto &= comprobar(jugador.getNivel() == 4 && jugador.getChatarra() == 200 &&
         jugador.getVidaMaxima() == 200 && jugador.getVelocidad() == 6, "perfil y mejoras aplicados al construir jugador");
     jugador.ganarChatarra(5);
-    correcto &= comprobar(perfiles.leer().chatarraTotal == 205 && perfiles.leer().puntajeMaximo == 123,
+    correcto &= comprobar(perfiles.leer().obtenerChatarraTotal() == 205 && perfiles.leer().obtenerPuntajeMaximo() == 123,
         "guardar progreso conserva record de puntaje");
     std::memset(catalogo[0].nombre, 'X', sizeof(catalogo[0].nombre));
     correcto &= comprobar(!mejoras.guardarCatalogo(catalogo) && mejoras.leerCatalogo()[0].nivelActual == 2,
@@ -101,36 +101,39 @@ int main(int cantidadArgumentos, char** argumentos)
         "mejoras truncadas recuperan catalogo inicial");
 
     ArchivoEnemigos enemigos;
-    auto variantes = enemigos.leerCatalogo();
+    std::vector<RegistroEnemigo> variantes;
+    const bool cargadoInicial = enemigos.leerCatalogo(variantes);
     const std::string rutaEnemigos = obtenerRutaDatos(ArchivoEnemigos::RUTA);
-    correcto &= comprobar(variantes.size() == 4 &&
-        std::filesystem::file_size(rutaEnemigos) == 4 * sizeof(RegistroEnemigo),
+    correcto &= comprobar(cargadoInicial && variantes.size() == 4 &&
+        std::filesystem::file_size(rutaEnemigos) == 4 * 68,
         "carga el catalogo de enemigos incluido");
-    variantes[0].dano = 77;
+    variantes[0].establecerDano(77);
     correcto &= comprobar(enemigos.guardarCatalogo(variantes), "guardar balance de enemigos");
     GestorOleadas gestor;
     gestor.actualizar({500, 500}, 1.6f);
     correcto &= comprobar(!gestor.obtenerEnemigos().empty() && gestor.obtenerEnemigos()[0].obtenerDano() == 77,
         "oleadas fabrican enemigos con estadisticas del archivo");
-    variantes[0].dano = 88;
+    variantes[0].establecerDano(88);
     correcto &= comprobar(enemigos.guardarCatalogo(variantes), "actualizar catalogo entre partidas");
     gestor.reiniciar();
     gestor.actualizar({500, 500}, 1.6f);
     correcto &= comprobar(!gestor.obtenerEnemigos().empty() && gestor.obtenerEnemigos()[0].obtenerDano() == 88,
         "nueva partida vuelve a leer el catalogo");
-    variantes[0].velocidad = std::numeric_limits<float>::infinity();
-    correcto &= comprobar(!enemigos.guardarCatalogo(variantes) && enemigos.leerCatalogo()[0].dano == 88,
+    variantes[0].establecerVelocidad(std::numeric_limits<float>::infinity());
+    std::vector<RegistroEnemigo> verificacion;
+    correcto &= comprobar(!enemigos.guardarCatalogo(variantes) &&
+        enemigos.leerCatalogo(verificacion) && verificacion[0].obtenerDano() == 88,
         "catalogo no acepta velocidades no finitas");
 
-    variantes = enemigos.leerCatalogo();
-    variantes[BASICO].vida = 120;
-    variantes[BASICO].velocidad = 100.0f;
-    variantes[RAPIDO].eliminado = 1;
-    variantes[RESISTENTE].eliminado = 1;
+    correcto &= comprobar(enemigos.leerCatalogo(variantes), "relee catalogo valido");
+    variantes[BASICO].establecerVida(120);
+    variantes[BASICO].establecerVelocidad(100.0f);
+    correcto &= comprobar(variantes[RAPIDO].establecerEliminado(true) &&
+        variantes[RESISTENTE].establecerEliminado(true), "permite baja logica en rapido y resistente");
     const RegistroEnemigo jefe = variantes[JEFE];
     std::swap(variantes[BASICO], variantes[JEFE]);
     correcto &= comprobar(enemigos.guardarCatalogo(variantes) &&
-        enemigos.leerCatalogo()[RESISTENTE].eliminado == 1,
+        enemigos.leerCatalogo(verificacion) && verificacion[RESISTENTE].estaEliminado(),
         "guarda bajas logicas y ordena los registros por ID");
     gestor.reiniciar();
     gestor.actualizar({500, 500}, 150.0f);
@@ -144,7 +147,7 @@ int main(int cantidadArgumentos, char** argumentos)
         }), "las bajas logicas no aparecen en las oleadas y el jefe sigue disponible");
     correcto &= comprobar(activos.size() == 4 &&
         coincideEstadisticas(activos[0], 150, 99, 107.5f) &&
-        coincideEstadisticas(activos[1], jefe.vida, jefe.dano, jefe.velocidad) &&
+        coincideEstadisticas(activos[1], jefe.obtenerVida(), jefe.obtenerDano(), jefe.obtenerVelocidad()) &&
         coincideEstadisticas(activos[2], 180, 110, 115.0f) &&
         coincideEstadisticas(activos[3], 180, 110, 115.0f),
         "la dificultad escala vida, dano y velocidad al aparecer, con tope y sin escalar al jefe");
@@ -152,7 +155,7 @@ int main(int cantidadArgumentos, char** argumentos)
     {
         if (enemigo.obtenerIdEnemigo() == JEFE + 1)
         {
-            enemigo.recibirDanio(jefe.vida);
+            enemigo.recibirDanio(jefe.obtenerVida());
         }
     }
     gestor.actualizar({500, 500}, 60.0f);
@@ -169,11 +172,14 @@ int main(int cantidadArgumentos, char** argumentos)
     correcto &= comprobar(gestor.obtenerEnemigos().size() == 1 &&
         coincideEstadisticas(gestor.obtenerEnemigos()[0], 120, 88, 100.08f),
         "reiniciar vuelve al principio de la curva usando los valores base del archivo");
-    variantes[0].eliminado = 1;
-    correcto &= comprobar(!enemigos.guardarCatalogo(variantes), "el jefe no admite baja logica");
-    variantes[0].eliminado = 0;
-    variantes[3].eliminado = 1;
-    correcto &= comprobar(!enemigos.guardarCatalogo(variantes), "el basico no admite baja logica");
+    correcto &= comprobar(!variantes[0].establecerEliminado(true), "el jefe no admite baja logica");
+    correcto &= comprobar(!variantes[3].establecerEliminado(true), "el basico no admite baja logica");
+    std::vector<RegistroEnemigo> conBajaInvalida = variantes;
+    conBajaInvalida[0] = RegistroEnemigo(
+        jefe.obtenerIdEnemigo(), jefe.obtenerNombre(), jefe.obtenerVida(),
+        jefe.obtenerDano(), jefe.obtenerVelocidad(), jefe.obtenerExperienciaOtorgada(),
+        jefe.obtenerChatarraOtorgada(), jefe.obtenerAncho(), jefe.obtenerAlto(), true);
+    correcto &= comprobar(!enemigos.guardarCatalogo(conBajaInvalida), "guardar rechaza baja logica del jefe");
 
     FILE* catalogoAnterior = fopen(rutaEnemigos.c_str(), "wb");
     bool formatoAnteriorEscrito = catalogoAnterior != nullptr;
@@ -181,22 +187,41 @@ int main(int cantidadArgumentos, char** argumentos)
     {
         for (const RegistroEnemigo& variante : variantes)
         {
-            formatoAnteriorEscrito &= fwrite(&variante, offsetof(RegistroEnemigo, eliminado),
-                1, catalogoAnterior) == 1;
+            const int id = variante.obtenerIdEnemigo();
+            char nombre[32]{};
+            std::strcpy(nombre, variante.obtenerNombre());
+            const int vida = variante.obtenerVida();
+            const int dano = variante.obtenerDano();
+            const float vel = variante.obtenerVelocidad();
+            const int exp = variante.obtenerExperienciaOtorgada();
+            const int chat = variante.obtenerChatarraOtorgada();
+            const float ancho = variante.obtenerAncho();
+            const float alto = variante.obtenerAlto();
+            formatoAnteriorEscrito &=
+                fwrite(&id, sizeof(int), 1, catalogoAnterior) == 1 &&
+                fwrite(nombre, sizeof(nombre), 1, catalogoAnterior) == 1 &&
+                fwrite(&vida, sizeof(int), 1, catalogoAnterior) == 1 &&
+                fwrite(&dano, sizeof(int), 1, catalogoAnterior) == 1 &&
+                fwrite(&vel, sizeof(float), 1, catalogoAnterior) == 1 &&
+                fwrite(&exp, sizeof(int), 1, catalogoAnterior) == 1 &&
+                fwrite(&chat, sizeof(int), 1, catalogoAnterior) == 1 &&
+                fwrite(&ancho, sizeof(float), 1, catalogoAnterior) == 1 &&
+                fwrite(&alto, sizeof(float), 1, catalogoAnterior) == 1;
         }
         formatoAnteriorEscrito &= fclose(catalogoAnterior) == 0;
     }
-    const auto compatibilidad = enemigos.leerCatalogo();
-    correcto &= comprobar(formatoAnteriorEscrito && compatibilidad[BASICO].dano == 88 &&
-        compatibilidad[RAPIDO].eliminado == 0 && compatibilidad[RESISTENTE].eliminado == 0 &&
-        std::filesystem::file_size(rutaEnemigos) == 4 * offsetof(RegistroEnemigo, eliminado),
+    std::vector<RegistroEnemigo> compatibilidad;
+    correcto &= comprobar(formatoAnteriorEscrito && enemigos.leerCatalogo(compatibilidad) &&
+        compatibilidad[BASICO].obtenerDano() == 88 &&
+        !compatibilidad[RAPIDO].estaEliminado() && !compatibilidad[RESISTENTE].estaEliminado() &&
+        std::filesystem::file_size(rutaEnemigos) == 4 * 64,
         "lee el formato anterior con sus valores y sin reescribirlo");
     correcto &= comprobar(escribirIncompleto("Enemigos.dat"), "prepara catalogo truncado");
-    correcto &= comprobar(lecturaRechazada(enemigos, "Enemigos.dat", "danado") &&
+    correcto &= comprobar(!enemigos.leerCatalogo(compatibilidad) &&
         std::filesystem::file_size(rutaEnemigos) == 1,
         "rechaza el catalogo truncado y conserva el archivo");
     correcto &= comprobar(std::filesystem::remove(rutaEnemigos) &&
-        lecturaRechazada(enemigos, "Enemigos.dat", "Falta") && !std::filesystem::exists(rutaEnemigos),
+        !enemigos.leerCatalogo(compatibilidad) && !std::filesystem::exists(rutaEnemigos),
         "el catalogo es obligatorio y el lector no lo recrea");
 
     ArchivoPartidas partidas;
@@ -212,8 +237,12 @@ int main(int cantidadArgumentos, char** argumentos)
     correcto &= comprobar(partidas.agregar(derrota) && derrota.obtenerIdPartida() == 2 &&
         partidas.leerTodas().size() == 2 && partidas.mejorPuntaje() == victoria.obtenerPuntaje(),
         "historial conserva victorias, derrotas y mejor puntaje");
-    correcto &= comprobar(jugador.restablecerProgreso() && perfiles.leer().nivelMaximo == 1 &&
-        perfiles.leer().chatarraTotal == 0 && mejoras.leerCatalogo()[0].nivelActual == 0 &&
+    RegistroPartida primeraLeida;
+    correcto &= comprobar(partidas.leer(0, primeraLeida) && primeraLeida.fueVictoria() &&
+        primeraLeida.obtenerPuntaje() == victoria.obtenerPuntaje(),
+        "acceso directo leer(pos) con fseek recupera el registro");
+    correcto &= comprobar(jugador.restablecerProgreso() && perfiles.leer().obtenerNivelMaximo() == 1 &&
+        perfiles.leer().obtenerChatarraTotal() == 0 && mejoras.leerCatalogo()[0].nivelActual == 0 &&
         partidas.cantidadRegistros() == 2, "reinicio de perfil no borra historial");
     correcto &= comprobar(escribirIncompleto("Partidas.dat") && partidas.cantidadRegistros() == -1,
         "historial truncado se detecta antes de anexar");

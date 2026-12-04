@@ -12,8 +12,8 @@ Jugador::Jugador() {
     _posicion = { Configuracion::ANCHO_VENTANA / 2.0f, Configuracion::ALTO_VENTANA / 2.0f };
     ArchivoJugadores archivo;
     const RegistroJugador registro = archivo.leer();
-    _nivel = registro.nivelMaximo;
-    _chatarra = registro.chatarraTotal;
+    _nivel = registro.obtenerNivelMaximo();
+    _chatarra = registro.obtenerChatarraTotal();
     _velocidad = 5.0f;
     _vidaMaxima = 100 + (_nivel - 1) * 20;
     _experienciaSiguienteNivel = 100 + (_nivel - 1) * 50;
@@ -351,8 +351,8 @@ bool Jugador::guardarProgreso()
 {
     ArchivoJugadores archivo;
     RegistroJugador registro = archivo.leer();
-    registro.nivelMaximo = std::max(registro.nivelMaximo, _nivel);
-    registro.chatarraTotal = _chatarra;
+    registro.establecerNivelMaximo(std::max(registro.obtenerNivelMaximo(), _nivel));
+    registro.establecerChatarraTotal(_chatarra);
     return archivo.guardar(registro);
 }
 

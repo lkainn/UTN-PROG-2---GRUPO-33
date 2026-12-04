@@ -3,87 +3,298 @@
 #include "CarpetaDatos.h"
 
 #include <cerrno>
-#include <cmath>
-#include <cstddef>
+#include <cfloat>
+#include <cstdio>
 #include <cstring>
 #include <filesystem>
-#include <process.h>
-#include <stdexcept>
-#include <type_traits>
 
 const char* ArchivoEnemigos::RUTA = "datos/Enemigos.dat";
 
-namespace {
+const char NOMBRE_ARCHIVO_ENEMIGOS[] = "Enemigos.dat";
+const int CAPACIDAD_RUTA_ENEMIGOS = 512;
+const int CANTIDAD_VARIANTES_ENEMIGO = 4;
+const int TAMANIO_REGISTRO_ANTERIOR = 64;
+const int TAMANIO_REGISTRO_ACTUAL = 68;
 
-constexpr int CANTIDAD_VARIANTES = 4;
-constexpr std::size_t TAMANIO_REGISTRO_ANTERIOR = offsetof(RegistroEnemigo, eliminado);
-static_assert(std::is_trivially_copyable_v<RegistroEnemigo>);
-static_assert(TAMANIO_REGISTRO_ANTERIOR == 64 && sizeof(RegistroEnemigo) == 68);
-
-// Un registro leido puede venir de un archivo editado a mano o cortado por la
-// mitad. Antes de usarlo se revisa que los valores tengan sentido.
-bool registroEsUsable(const RegistroEnemigo& registro) {
-    return registro.idEnemigo >= 1 && registro.idEnemigo <= CANTIDAD_VARIANTES &&
-           registro.eliminado <= 1 &&
-           (registro.eliminado == 0 ||
-               (registro.idEnemigo != BASICO + 1 && registro.idEnemigo != JEFE + 1)) &&
-           registro.vida > 0 && registro.dano >= 0 &&
-           std::isfinite(registro.velocidad) && registro.velocidad > 0.0f &&
-           registro.experienciaOtorgada >= 0 &&
-           registro.chatarraOtorgada >= 0 &&
-           std::isfinite(registro.ancho) && std::isfinite(registro.alto) &&
-           registro.ancho > 0.0f && registro.alto > 0.0f &&
-           registro.nombre[0] != '\0' &&
-           std::memchr(registro.nombre, '\0', sizeof(registro.nombre)) != nullptr;
+RegistroEnemigo::RegistroEnemigo(int idEnemigo, const char* nombre, int vida,
+                                 int dano, float velocidad,
+                                 int experienciaOtorgada, int chatarraOtorgada,
+                                 float ancho, float alto, bool eliminado)
+{
+    _idEnemigo = idEnemigo;
+    for (int i = 0; i < TAMANIO_NOMBRE_ENEMIGO; i++)
+    {
+        _nombre[i] = '\0';
+    }
+    if (nombre != NULL)
+    {
+        for (int i = 0; i < TAMANIO_NOMBRE_ENEMIGO - 1 && nombre[i] != '\0'; i++)
+        {
+            _nombre[i] = nombre[i];
+        }
+    }
+    _vida = vida;
+    _dano = dano;
+    _velocidad = velocidad;
+    _experienciaOtorgada = experienciaOtorgada;
+    _chatarraOtorgada = chatarraOtorgada;
+    _ancho = ancho;
+    _alto = alto;
+    _eliminado = eliminado;
 }
 
-bool ordenarCatalogo(const std::vector<RegistroEnemigo>& registros,
-                     std::vector<RegistroEnemigo>& ordenados)
+int RegistroEnemigo::obtenerIdEnemigo() const
 {
-    if (registros.size() != CANTIDAD_VARIANTES)
+    return _idEnemigo;
+}
+
+const char* RegistroEnemigo::obtenerNombre() const
+{
+    return _nombre;
+}
+
+int RegistroEnemigo::obtenerVida() const
+{
+    return _vida;
+}
+
+int RegistroEnemigo::obtenerDano() const
+{
+    return _dano;
+}
+
+float RegistroEnemigo::obtenerVelocidad() const
+{
+    return _velocidad;
+}
+
+int RegistroEnemigo::obtenerExperienciaOtorgada() const
+{
+    return _experienciaOtorgada;
+}
+
+int RegistroEnemigo::obtenerChatarraOtorgada() const
+{
+    return _chatarraOtorgada;
+}
+
+float RegistroEnemigo::obtenerAncho() const
+{
+    return _ancho;
+}
+
+float RegistroEnemigo::obtenerAlto() const
+{
+    return _alto;
+}
+
+bool RegistroEnemigo::estaEliminado() const
+{
+    return _eliminado;
+}
+
+void RegistroEnemigo::establecerVida(int vida)
+{
+    _vida = vida;
+}
+
+void RegistroEnemigo::establecerDano(int dano)
+{
+    _dano = dano;
+}
+
+void RegistroEnemigo::establecerVelocidad(float velocidad)
+{
+    _velocidad = velocidad;
+}
+
+bool RegistroEnemigo::establecerEliminado(bool eliminado)
+{
+    // El enemigo basico (1) y el jefe (4) son obligatorios y no admiten baja logica.
+    if (eliminado && (_idEnemigo == BASICO + 1 || _idEnemigo == JEFE + 1))
+    {
+        return false;
+    }
+    _eliminado = eliminado;
+    return true;
+}
+
+bool RegistroEnemigo::esValido() const
+{
+    const bool bajaPermitida = !_eliminado ||
+                               (_idEnemigo != BASICO + 1 && _idEnemigo != JEFE + 1);
+
+    return _idEnemigo >= 1 && _idEnemigo <= CANTIDAD_VARIANTES_ENEMIGO &&
+           bajaPermitida &&
+           _nombre[0] != '\0' &&
+           _vida > 0 && _dano >= 0 &&
+           _velocidad > 0.0f && _velocidad <= FLT_MAX &&
+           _experienciaOtorgada >= 0 && _chatarraOtorgada >= 0 &&
+           _ancho > 0.0f && _ancho <= FLT_MAX &&
+           _alto > 0.0f && _alto <= FLT_MAX;
+}
+
+bool ArchivoEnemigos::obtenerRuta(char* ruta, int capacidad) const
+{
+    const int cantidad = std::snprintf(ruta, capacidad, "%s/%s",
+                                       obtenerCarpetaDatos(), NOMBRE_ARCHIVO_ENEMIGOS);
+    return cantidad >= 0 && cantidad < capacidad;
+}
+
+bool ArchivoEnemigos::leerRegistro(FILE* archivo, bool incluirEliminado,
+                                   RegistroEnemigo& registro) const
+{
+    int idEnemigo = 0;
+    // El formato binario guarda 30 bytes de nombre + 2 bytes de alineacion (32 en total).
+    char nombre[TAMANIO_NOMBRE_ENEMIGO + 2];
+    for (int i = 0; i < TAMANIO_NOMBRE_ENEMIGO + 2; i++)
+    {
+        nombre[i] = '\0';
+    }
+    int vida = 0;
+    int dano = 0;
+    float velocidad = 0.0f;
+    int experiencia = 0;
+    int chatarra = 0;
+    float ancho = 0.0f;
+    float alto = 0.0f;
+    int eliminado = 0;
+
+    if (fread(&idEnemigo, sizeof(int), 1, archivo) != 1 ||
+        fread(nombre, sizeof(nombre), 1, archivo) != 1 ||
+        fread(&vida, sizeof(int), 1, archivo) != 1 ||
+        fread(&dano, sizeof(int), 1, archivo) != 1 ||
+        fread(&velocidad, sizeof(float), 1, archivo) != 1 ||
+        fread(&experiencia, sizeof(int), 1, archivo) != 1 ||
+        fread(&chatarra, sizeof(int), 1, archivo) != 1 ||
+        fread(&ancho, sizeof(float), 1, archivo) != 1 ||
+        fread(&alto, sizeof(float), 1, archivo) != 1)
     {
         return false;
     }
 
-    for (const RegistroEnemigo& registro : registros)
+    if (incluirEliminado)
     {
-        if (!registroEsUsable(registro))
+        if (fread(&eliminado, sizeof(int), 1, archivo) != 1 ||
+            (eliminado != 0 && eliminado != 1))
         {
             return false;
         }
-        RegistroEnemigo& destino = ordenados[registro.idEnemigo - 1];
-        if (destino.idEnemigo != 0)
+    }
+
+    bool tieneTerminador = false;
+    for (int i = 1; i < TAMANIO_NOMBRE_ENEMIGO; i++)
+    {
+        if (nombre[i] == '\0')
+        {
+            tieneTerminador = true;
+            break;
+        }
+    }
+    if (!tieneTerminador)
+    {
+        return false;
+    }
+
+    registro = RegistroEnemigo(idEnemigo, nombre, vida, dano, velocidad,
+                               experiencia, chatarra, ancho, alto, eliminado == 1);
+    return true;
+}
+
+bool ArchivoEnemigos::escribirRegistro(FILE* archivo, const RegistroEnemigo& registro) const
+{
+    const int idEnemigo = registro.obtenerIdEnemigo();
+    char nombre[TAMANIO_NOMBRE_ENEMIGO + 2];
+    for (int i = 0; i < TAMANIO_NOMBRE_ENEMIGO + 2; i++)
+    {
+        nombre[i] = '\0';
+    }
+    std::strcpy(nombre, registro.obtenerNombre());
+    const int vida = registro.obtenerVida();
+    const int dano = registro.obtenerDano();
+    const float velocidad = registro.obtenerVelocidad();
+    const int experiencia = registro.obtenerExperienciaOtorgada();
+    const int chatarra = registro.obtenerChatarraOtorgada();
+    const float ancho = registro.obtenerAncho();
+    const float alto = registro.obtenerAlto();
+    int eliminado = 0;
+    if (registro.estaEliminado())
+    {
+        eliminado = 1;
+    }
+
+    return fwrite(&idEnemigo, sizeof(int), 1, archivo) == 1 &&
+           fwrite(nombre, sizeof(nombre), 1, archivo) == 1 &&
+           fwrite(&vida, sizeof(int), 1, archivo) == 1 &&
+           fwrite(&dano, sizeof(int), 1, archivo) == 1 &&
+           fwrite(&velocidad, sizeof(float), 1, archivo) == 1 &&
+           fwrite(&experiencia, sizeof(int), 1, archivo) == 1 &&
+           fwrite(&chatarra, sizeof(int), 1, archivo) == 1 &&
+           fwrite(&ancho, sizeof(float), 1, archivo) == 1 &&
+           fwrite(&alto, sizeof(float), 1, archivo) == 1 &&
+           fwrite(&eliminado, sizeof(int), 1, archivo) == 1;
+}
+
+bool ArchivoEnemigos::ordenarCatalogo(const std::vector<RegistroEnemigo>& registros,
+                                      std::vector<RegistroEnemigo>& ordenados) const
+{
+    if ((int)registros.size() != CANTIDAD_VARIANTES_ENEMIGO)
+    {
+        return false;
+    }
+
+    for (int i = 0; i < CANTIDAD_VARIANTES_ENEMIGO; i++)
+    {
+        const RegistroEnemigo& registro = registros[i];
+        if (!registro.esValido())
         {
             return false;
         }
-        destino = registro;
+        const int posicion = registro.obtenerIdEnemigo() - 1;
+        if (ordenados[posicion].obtenerIdEnemigo() != 0)
+        {
+            return false;
+        }
+        ordenados[posicion] = registro;
     }
     return true;
 }
 
-}  // namespace
-
-bool ArchivoEnemigos::guardarCatalogo(
-        const std::vector<RegistroEnemigo>& catalogo)
+bool ArchivoEnemigos::guardarCatalogo(const std::vector<RegistroEnemigo>& catalogo) const
 {
-    std::vector<RegistroEnemigo> ordenados(CANTIDAD_VARIANTES);
+    std::vector<RegistroEnemigo> ordenados(CANTIDAD_VARIANTES_ENEMIGO);
     if (!ordenarCatalogo(catalogo, ordenados))
     {
         return false;
     }
 
-    asegurarCarpetaDatos();
-    const std::string destino = obtenerRutaDatos(RUTA);
-    const std::string temporal = destino + "." + std::to_string(_getpid()) + ".tmp";
-    FILE* archivo = fopen(temporal.c_str(), "wb");
-    if (archivo == nullptr)
+    char destino[CAPACIDAD_RUTA_ENEMIGOS];
+    if (!obtenerRuta(destino, CAPACIDAD_RUTA_ENEMIGOS))
     {
         return false;
     }
 
-    const bool escrito = fwrite(ordenados.data(), sizeof(RegistroEnemigo),
-        ordenados.size(), archivo) == ordenados.size();
+    char temporal[CAPACIDAD_RUTA_ENEMIGOS];
+    const int largo = std::snprintf(temporal, CAPACIDAD_RUTA_ENEMIGOS, "%s.tmp", destino);
+    if (largo < 0 || largo >= CAPACIDAD_RUTA_ENEMIGOS)
+    {
+        return false;
+    }
+
+    asegurarCarpetaDatos();
+    FILE* archivo = fopen(temporal, "wb");
+    if (archivo == NULL)
+    {
+        return false;
+    }
+
+    bool escrito = true;
+    for (int i = 0; i < CANTIDAD_VARIANTES_ENEMIGO && escrito; i++)
+    {
+        escrito = escribirRegistro(archivo, ordenados[i]);
+    }
     const bool cerrado = fclose(archivo) == 0;
+
     std::error_code error;
     if (escrito && cerrado)
     {
@@ -94,60 +305,82 @@ bool ArchivoEnemigos::guardarCatalogo(
         }
     }
 
-    std::filesystem::remove(temporal, error);
+    std::remove(temporal);
     return false;
 }
 
-std::vector<RegistroEnemigo> ArchivoEnemigos::leerCatalogo()
+bool ArchivoEnemigos::leerCatalogo(std::vector<RegistroEnemigo>& catalogo) const
 {
-    const std::string ruta = obtenerRutaDatos(RUTA);
-    FILE* archivo = fopen(ruta.c_str(), "rb");
-    if (archivo == nullptr)
+    char ruta[CAPACIDAD_RUTA_ENEMIGOS];
+    if (!obtenerRuta(ruta, CAPACIDAD_RUTA_ENEMIGOS))
     {
-        const char* motivo = errno == ENOENT ? "Falta el catalogo obligatorio " : "No se pudo abrir ";
-        throw std::runtime_error(motivo + ruta);
+        std::fprintf(stderr, "Ruta invalida para Enemigos.dat\n");
+        return false;
     }
 
-    const long bytes = fseek(archivo, 0, SEEK_END) == 0 ? ftell(archivo) : -1;
-    const bool formatoAnterior =
-        bytes == static_cast<long>(TAMANIO_REGISTRO_ANTERIOR * CANTIDAD_VARIANTES);
-    const bool formatoActual =
-        bytes == static_cast<long>(sizeof(RegistroEnemigo) * CANTIDAD_VARIANTES);
-    std::vector<RegistroEnemigo> registros(CANTIDAD_VARIANTES);
-    bool leido = (formatoAnterior || formatoActual) && fseek(archivo, 0, SEEK_SET) == 0;
-    if (leido)
+    FILE* archivo = fopen(ruta, "rb");
+    if (archivo == NULL)
     {
-        // El formato anterior coincide con el registro actual hasta el campo eliminado.
-        const std::size_t tamanio = formatoAnterior ? TAMANIO_REGISTRO_ANTERIOR : sizeof(RegistroEnemigo);
-        for (RegistroEnemigo& registro : registros)
+        const char* motivo = "No se pudo abrir";
+        if (errno == ENOENT)
         {
-            if (fread(&registro, tamanio, 1, archivo) != 1)
-            {
-                leido = false;
-                break;
-            }
+            motivo = "Falta el catalogo obligatorio";
         }
+        std::fprintf(stderr, "%s %s\n", motivo, ruta);
+        return false;
+    }
+
+    long bytes = -1;
+    if (fseek(archivo, 0, SEEK_END) == 0)
+    {
+        bytes = ftell(archivo);
+    }
+
+    const bool formatoAnterior = bytes == (long)(TAMANIO_REGISTRO_ANTERIOR * CANTIDAD_VARIANTES_ENEMIGO);
+    const bool formatoActual = bytes == (long)(TAMANIO_REGISTRO_ACTUAL * CANTIDAD_VARIANTES_ENEMIGO);
+
+    std::vector<RegistroEnemigo> registros(CANTIDAD_VARIANTES_ENEMIGO);
+    bool leido = (formatoAnterior || formatoActual) && fseek(archivo, 0, SEEK_SET) == 0;
+    for (int i = 0; i < CANTIDAD_VARIANTES_ENEMIGO && leido; i++)
+    {
+        leido = leerRegistro(archivo, formatoActual, registros[i]);
     }
     const bool cerrado = fclose(archivo) == 0;
-    std::vector<RegistroEnemigo> ordenados(CANTIDAD_VARIANTES);
-    if (leido && cerrado && ordenarCatalogo(registros, ordenados))
+
+    std::vector<RegistroEnemigo> ordenados(CANTIDAD_VARIANTES_ENEMIGO);
+    if (!leido || !cerrado || !ordenarCatalogo(registros, ordenados))
     {
-        return ordenados;
+        std::fprintf(stderr, "El catalogo %s esta danado o contiene datos invalidos\n", ruta);
+        return false;
     }
-    throw std::runtime_error("El catalogo " + ruta + " esta danado o contiene datos invalidos");
+
+    catalogo = ordenados;
+    return true;
 }
 
-Enemigo crearEnemigoDesdeCatalogo(const RegistroEnemigo& registro,
-                                  float x, float y) {
-    return Enemigo(registro.idEnemigo, x, y, registro.ancho, registro.alto,
-                   registro.velocidad, registro.vida, registro.dano,
-                   registro.nombre, registro.experienciaOtorgada,
-                   registro.chatarraOtorgada);
+Enemigo crearEnemigoDesdeCatalogo(const RegistroEnemigo& registro, float x, float y)
+{
+    return Enemigo(registro.obtenerIdEnemigo(), x, y,
+                   registro.obtenerAncho(), registro.obtenerAlto(),
+                   registro.obtenerVelocidad(), registro.obtenerVida(),
+                   registro.obtenerDano(), registro.obtenerNombre(),
+                   registro.obtenerExperienciaOtorgada(),
+                   registro.obtenerChatarraOtorgada());
 }
 
 Enemigo crearEnemigo(TipoEnemigo tipo, float x, float y)
 {
-    const auto catalogo = ArchivoEnemigos{}.leerCatalogo();
-    const int indice = tipo >= BASICO && tipo <= JEFE ? tipo : BASICO;
+    ArchivoEnemigos archivo;
+    std::vector<RegistroEnemigo> catalogo;
+    if (!archivo.leerCatalogo(catalogo))
+    {
+        return Enemigo(1, x, y, 48.0f, 48.0f, 100.0f, 1, 0, "Desconocido", 0, 0);
+    }
+
+    int indice = BASICO;
+    if (tipo >= BASICO && tipo <= JEFE)
+    {
+        indice = tipo;
+    }
     return crearEnemigoDesdeCatalogo(catalogo[indice], x, y);
 }

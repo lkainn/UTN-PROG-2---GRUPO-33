@@ -1,52 +1,108 @@
 #include "ArchivoMejoras.h"
 
 #include "CarpetaDatos.h"
-#include <algorithm>
+
+#include <cstdio>
 #include <cstring>
 #include <filesystem>
 
-namespace
-{
-constexpr Mejora REBOTE{3, "Rebote", 0, 3, "Tus balas rebotan a otro enemigo"};
+const char NOMBRE_ARCHIVO_MEJORAS[] = "Mejoras.dat";
+const int CAPACIDAD_RUTA_MEJORAS = 512;
+const int ID_MEJORA_REBOTE = 3;
 
-std::vector<Mejora> catalogoInicial()
+bool ArchivoMejoras::obtenerRuta(char* ruta, int capacidad) const
 {
-    return {{1, "Vida Maxima", 0, 5, "Aumenta tu salud limite"},
-            {2, "Velocidad", 0, 3, "Corres mas rapido"}, REBOTE};
+    const int cantidad = std::snprintf(ruta, capacidad, "%s/%s",
+                                       obtenerCarpetaDatos(), NOMBRE_ARCHIVO_MEJORAS);
+    return cantidad >= 0 && cantidad < capacidad;
 }
 
-bool mejoraValida(const Mejora& mejora)
+bool ArchivoMejoras::textoTerminado(const char* texto, int capacidad) const
 {
-    return mejora.idMejora > 0 && mejora.nivelMaximo >= 0 && mejora.nivelMaximo <= 1000 &&
-        mejora.nivelActual >= 0 && mejora.nivelActual <= mejora.nivelMaximo &&
-        std::memchr(mejora.nombre, '\0', sizeof(mejora.nombre)) != nullptr &&
-        std::memchr(mejora.descripcion, '\0', sizeof(mejora.descripcion)) != nullptr;
-}
+    for (int i = 0; i < capacidad; i++)
+    {
+        if (texto[i] == '\0')
+        {
+            return true;
+        }
+    }
+    return false;
 }
 
-bool ArchivoMejoras::guardarCatalogo(const std::vector<Mejora>& catalogo)
+bool ArchivoMejoras::esMejoraValida(const Mejora& mejora) const
+{
+    return mejora.idMejora > 0 &&
+           mejora.nivelMaximo >= 0 && mejora.nivelMaximo <= 1000 &&
+           mejora.nivelActual >= 0 && mejora.nivelActual <= mejora.nivelMaximo &&
+           textoTerminado(mejora.nombre, sizeof(mejora.nombre)) &&
+           textoTerminado(mejora.descripcion, sizeof(mejora.descripcion));
+}
+
+Mejora ArchivoMejoras::crearMejora(int id, const char* nombre, int nivelActual,
+                                   int nivelMaximo, const char* descripcion) const
+{
+    Mejora mejora;
+    mejora.idMejora = id;
+    mejora.nivelActual = nivelActual;
+    mejora.nivelMaximo = nivelMaximo;
+    std::strncpy(mejora.nombre, nombre, sizeof(mejora.nombre) - 1);
+    mejora.nombre[sizeof(mejora.nombre) - 1] = '\0';
+    std::strncpy(mejora.descripcion, descripcion, sizeof(mejora.descripcion) - 1);
+    mejora.descripcion[sizeof(mejora.descripcion) - 1] = '\0';
+    return mejora;
+}
+
+std::vector<Mejora> ArchivoMejoras::crearCatalogoInicial() const
+{
+    std::vector<Mejora> catalogo;
+    catalogo.push_back(crearMejora(1, "Vida Maxima", 0, 5, "Aumenta tu salud limite"));
+    catalogo.push_back(crearMejora(2, "Velocidad", 0, 3, "Corres mas rapido"));
+    catalogo.push_back(crearMejora(ID_MEJORA_REBOTE, "Rebote", 0, 3, "Tus balas rebotan a otro enemigo"));
+    return catalogo;
+}
+
+bool ArchivoMejoras::guardarCatalogo(const std::vector<Mejora>& catalogo) const
 {
     if (catalogo.empty())
     {
         return false;
     }
-    for (const Mejora& mejora : catalogo)
+
+    for (int i = 0; i < (int)catalogo.size(); i++)
     {
-        if (!mejoraValida(mejora))
+        if (!esMejoraValida(catalogo[i]))
         {
             return false;
         }
     }
-    asegurarCarpetaDatos();
-    const std::string destino = obtenerRutaDatos("Mejoras.dat");
-    const std::string temporal = destino + ".tmp";
-    FILE* archivo = fopen(temporal.c_str(), "wb");
-    if (archivo == nullptr)
+
+    char destino[CAPACIDAD_RUTA_MEJORAS];
+    if (!obtenerRuta(destino, CAPACIDAD_RUTA_MEJORAS))
     {
         return false;
     }
-    const bool escrito = fwrite(catalogo.data(), sizeof(Mejora), catalogo.size(), archivo) == catalogo.size();
+
+    char temporal[CAPACIDAD_RUTA_MEJORAS];
+    const int largo = std::snprintf(temporal, CAPACIDAD_RUTA_MEJORAS, "%s.tmp", destino);
+    if (largo < 0 || largo >= CAPACIDAD_RUTA_MEJORAS)
+    {
+        return false;
+    }
+
+    asegurarCarpetaDatos();
+    FILE* archivo = fopen(temporal, "wb");
+    if (archivo == NULL)
+    {
+        return false;
+    }
+
+    bool escrito = true;
+    for (int i = 0; i < (int)catalogo.size() && escrito; i++)
+    {
+        escrito = fwrite(&catalogo[i], sizeof(Mejora), 1, archivo) == 1;
+    }
     const bool cerrado = fclose(archivo) == 0;
+
     std::error_code error;
     if (escrito && cerrado)
     {
@@ -56,37 +112,53 @@ bool ArchivoMejoras::guardarCatalogo(const std::vector<Mejora>& catalogo)
             return true;
         }
     }
-    std::filesystem::remove(temporal, error);
+
+    std::remove(temporal);
     return false;
 }
 
-std::vector<Mejora> ArchivoMejoras::leerCatalogo()
+std::vector<Mejora> ArchivoMejoras::leerCatalogo() const
 {
-    FILE* archivo = fopen(obtenerRutaDatos("Mejoras.dat").c_str(), "rb");
     std::vector<Mejora> catalogo;
-    if (archivo != nullptr)
+
+    char ruta[CAPACIDAD_RUTA_MEJORAS];
+    if (obtenerRuta(ruta, CAPACIDAD_RUTA_MEJORAS))
     {
-        Mejora mejora{};
-        while (fread(&mejora, sizeof(Mejora), 1, archivo) == 1)
+        FILE* archivo = fopen(ruta, "rb");
+        if (archivo != NULL)
         {
-            if (mejoraValida(mejora))
+            Mejora mejora;
+            while (fread(&mejora, sizeof(Mejora), 1, archivo) == 1)
             {
-                catalogo.push_back(mejora);
+                if (esMejoraValida(mejora))
+                {
+                    catalogo.push_back(mejora);
+                }
             }
+            fclose(archivo);
         }
-        fclose(archivo);
     }
+
     if (catalogo.empty())
     {
-        catalogo = catalogoInicial();
+        catalogo = crearCatalogoInicial();
         guardarCatalogo(catalogo);
+        return catalogo;
     }
-    else if (std::none_of(catalogo.begin(), catalogo.end(), [](const Mejora& mejora)
+
+    bool tieneRebote = false;
+    for (int i = 0; i < (int)catalogo.size(); i++)
     {
-        return mejora.idMejora == REBOTE.idMejora;
-    }))
-    {
-        catalogo.push_back(REBOTE);
+        if (catalogo[i].idMejora == ID_MEJORA_REBOTE)
+        {
+            tieneRebote = true;
+        }
     }
+    if (!tieneRebote)
+    {
+        catalogo.push_back(crearMejora(ID_MEJORA_REBOTE, "Rebote", 0, 3,
+                                       "Tus balas rebotan a otro enemigo"));
+    }
+
     return catalogo;
 }
