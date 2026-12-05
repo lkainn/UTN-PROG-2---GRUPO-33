@@ -1,7 +1,5 @@
 #include "ArchivoPartidas.h"
 
-#include "CarpetaDatos.h"
-
 #include <cstdio>
 
 const char* ArchivoPartidas::RUTA = "datos/Partidas.dat";
@@ -74,8 +72,8 @@ bool RegistroPartida::esValido() const
 
 bool ArchivoPartidas::obtenerRuta(char* ruta, int capacidad) const
 {
-    const int cantidad = std::snprintf(ruta, capacidad, "%s/%s",
-                                       obtenerCarpetaDatos(), NOMBRE_ARCHIVO_PARTIDAS);
+    const int cantidad = std::snprintf(ruta, capacidad, "datos/%s",
+                                       NOMBRE_ARCHIVO_PARTIDAS);
     return cantidad >= 0 && cantidad < capacidad;
 }
 
@@ -238,8 +236,6 @@ bool ArchivoPartidas::agregar(Partida& partida) const
         return false;
     }
 
-    asegurarCarpetaDatos();
-
     // "ab" agrega al final sin pisar el historial anterior.
     FILE* archivo = fopen(ruta, "ab");
     if (archivo == NULL)
@@ -365,7 +361,6 @@ bool ArchivoPartidas::vaciar() const
         return false;
     }
 
-    asegurarCarpetaDatos();
     FILE* archivo = fopen(ruta, "wb");
     if (archivo == NULL)
     {

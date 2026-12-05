@@ -1,10 +1,14 @@
 #include "Juego.h"
 
+#include <cstdlib>
+#include <ctime>
 #include <iostream>
 #include <stdexcept>
 
 int main()
 {
+    srand(time(NULL));
+
     try
     {
         Juego juego;
@@ -20,4 +24,3 @@ int main()
     }
     return 0;
 }
-

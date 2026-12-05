@@ -1,7 +1,5 @@
 #include "ArchivoMejoras.h"
 
-#include "CarpetaDatos.h"
-
 #include <cstdio>
 #include <cstring>
 #include <filesystem>
@@ -12,8 +10,8 @@ const int ID_MEJORA_REBOTE = 3;
 
 bool ArchivoMejoras::obtenerRuta(char* ruta, int capacidad) const
 {
-    const int cantidad = std::snprintf(ruta, capacidad, "%s/%s",
-                                       obtenerCarpetaDatos(), NOMBRE_ARCHIVO_MEJORAS);
+    const int cantidad = std::snprintf(ruta, capacidad, "datos/%s",
+                                       NOMBRE_ARCHIVO_MEJORAS);
     return cantidad >= 0 && cantidad < capacidad;
 }
 
@@ -89,7 +87,6 @@ bool ArchivoMejoras::guardarCatalogo(const std::vector<Mejora>& catalogo) const
         return false;
     }
 
-    asegurarCarpetaDatos();
     FILE* archivo = fopen(temporal, "wb");
     if (archivo == NULL)
     {

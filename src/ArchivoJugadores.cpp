@@ -1,7 +1,4 @@
 #include "ArchivoJugadores.h"
-
-#include "CarpetaDatos.h"
-
 #include <climits>
 #include <cstdio>
 
@@ -54,8 +51,8 @@ bool RegistroJugador::esValido() const
 
 bool ArchivoJugadores::obtenerRuta(char* ruta, int capacidad) const
 {
-    const int cantidad = std::snprintf(ruta, capacidad, "%s/%s",
-                                       obtenerCarpetaDatos(), NOMBRE_ARCHIVO_JUGADORES);
+    const int cantidad = std::snprintf(ruta, capacidad, "datos/%s",
+                                       NOMBRE_ARCHIVO_JUGADORES);
     return cantidad >= 0 && cantidad < capacidad;
 }
 
@@ -72,7 +69,6 @@ bool ArchivoJugadores::guardar(const RegistroJugador& registro) const
         return false;
     }
 
-    asegurarCarpetaDatos();
     FILE* archivo = fopen(ruta, "wb");
     if (archivo == NULL)
     {

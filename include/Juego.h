@@ -1,5 +1,7 @@
 #pragma once
 
+class ArchivoPartidaEnCurso;
+
 #include "Arma.h"
 #include "ArchivoArmas.h"
 #include "AspectoProyectiles.h"
@@ -102,8 +104,8 @@ private:
     SistemaColisiones _colisiones;
     EstacionMejoras _estacionMejoras;
     std::mt19937 _generador{std::random_device{}()};
-    EncuentroAleatorio _encuentros{_generador()};
-    // Prestado del mapa; std::map conserva el nodo al generar otras zonas.
+    EncuentroAleatorio _encuentros;
+    // Prestado de la lista; std::list conserva el nodo al generar otras zonas.
     ObjetoEncuentro* _estacionSeleccionada = nullptr;
     int _costoCofre = 15;
     InventarioArmas _inventarioArmas;

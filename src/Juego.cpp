@@ -5,12 +5,10 @@
 #include "ArchivoMejoras.h"
 #include "ArchivoPartidas.h"
 #include "ArchivoPartidaEnCurso.h"
-#include "CarpetaDatos.h"
 
 #include <algorithm>
 #include <array>
 #include <cstdint>
-#include <cstring>
 #include <filesystem>
 #include <fstream>
 #include <limits>
@@ -22,7 +20,7 @@
 //std::min() recibe dos valores y devuelve el menor.
 
 namespace {
-constexpr const char* ARCHIVO_PARTIDA_EN_CURSO = "PartidaEnCurso.dat";
+constexpr const char* ARCHIVO_PARTIDA_EN_CURSO = "datos/PartidaEnCurso.dat";
 constexpr std::uint32_t FIRMA_PARTIDA = 0x54504953u;
 constexpr std::uint32_t VERSION_PARTIDA = 1;
 constexpr float VELOCIDAD_PROYECTIL = 800.0f;
@@ -141,7 +139,7 @@ Juego::Juego()
     reiniciarPrueba();
     std::error_code error;
     _continuacionDisponible = std::filesystem::is_regular_file(
-        obtenerRutaDatos(ARCHIVO_PARTIDA_EN_CURSO), error);
+        ARCHIVO_PARTIDA_EN_CURSO, error);
 }
 
 bool Juego::ejecutar()
@@ -430,17 +428,13 @@ void Juego::actualizarRecursos(float segundos) {
 
 bool Juego::obtenerPartesIdEnemigo(const Enemigo& enemigo, int& primeraParte, int& segundaParte) const
 {
-    const auto id = enemigo.obtenerIdInstancia();
-    int partes[2];
-    if (sizeof(partes) != sizeof(id))
+    const int id = enemigo.obtenerIdInstancia();
+    if (id <= 0)
     {
         return false;
     }
-
-    // Copiar los dos bloques conserva los bytes del identificador en el guardado anterior.
-    std::memcpy(partes, &id, sizeof(id));
-    primeraParte = partes[0];
-    segundaParte = partes[1];
+    primeraParte = id;
+    segundaParte = 0;
     return true;
 }
 
@@ -801,14 +795,15 @@ void Juego::dibujarInterfaz() {
     oleada.setPosition({810.0f, 17.0f});
     ventana.draw(oleada);
 
-std::string slots = "1: " + std::string(obtenerNombreArma(_inventarioArmas.obtenerIdSlot(0)));
-if (_inventarioArmas.obtenerIdSlot(0) == 1) {
+    std::string slots = "1: " + std::string(obtenerNombreArma(_inventarioArmas.obtenerIdSlot(0)));
+    if (_inventarioArmas.obtenerIdSlot(0) == 1) {
         slots += " (reemplazable)";
-} else {
-    slots += " (fija)"; }
+    } else {
+        slots += " (fija)";
+    }
     slots += " | 2: " + std::string(obtenerNombreArma(_inventarioArmas.obtenerIdSlot(1)));
     if (_inventarioArmas.obtenerIdSlot(1) != 0) {
-            slots += " (fija)";
+        slots += " (fija)";
     }
 
     sf::Text inventario(fuenteDanio, slots, 15);
@@ -876,6 +871,7 @@ void Juego::interactuarEncuentro()
         intentarComprarMejora();
     }
 }
+
 bool Juego::hayRecompensaCofre() const
 {
     return jugador.getVidaMaxima() <= std::numeric_limits<int>::max() - 20;
@@ -932,9 +928,9 @@ void Juego::aplicarBonificacionesArmas()
 void Juego::dibujarEncuentros()
 {
     const FormaColision area = _escenario.obtenerAreaVisible();
-    for (const auto& entrada : _encuentros.obtenerZonas())
+    for (const ZonaEncuentro& zona : _encuentros.obtenerZonas())
     {
-        for (const ObjetoEncuentro& objeto : entrada.second)
+        for (const ObjetoEncuentro& objeto : zona.objetos)
         {
             if (!objeto.presente)
             {
@@ -983,6 +979,7 @@ void Juego::dibujarCofre(const ObjetoEncuentro& objeto)
         ventana.draw(texto);
     }
 }
+
 void Juego::generarRecompensa(const Enemigo& enemigo) {
     const Recompensa recompensa = enemigo.obtenerRecompensa();
     const FormaColision forma = enemigo.obtenerFormaColision();
@@ -1268,6 +1265,7 @@ void Juego::intentarComprarMejora()
         ventana.setTitle("ESTACION: 1/2/3 elegir oferta | Escape: cancelar y devolver pago");
     }
 }
+
 void Juego::elegirMejoraEstacion(std::size_t indice)
 {
     if (_estacionSeleccionada == nullptr || _estacionSeleccionada->usado ||
@@ -1355,9 +1353,9 @@ void Juego::dibujarMinimapa()
 {
     std::vector<Posicion> cofres;
     std::vector<Posicion> estaciones;
-    for (const auto& zona : _encuentros.obtenerZonas())
+    for (const ZonaEncuentro& zona : _encuentros.obtenerZonas())
     {
-        for (const ObjetoEncuentro& objeto : zona.second)
+        for (const ObjetoEncuentro& objeto : zona.objetos)
         {
             if (!objeto.presente || objeto.usado)
             {
@@ -1911,7 +1909,7 @@ void Juego::iniciarNuevaPartida()
     jugador = Jugador{};
     _inventarioArmas.reiniciar();
     _estacionMejoras = EstacionMejoras{};
-    _encuentros = EncuentroAleatorio(_generador());
+    _encuentros.reiniciar();
     _costoCofre = 15;
     aplicarBonificacionesArmas();
     reiniciarPrueba();
@@ -1974,7 +1972,6 @@ struct Juego::EstadoGuardado
           armaSeleccionada(juego._armaSeleccionada), cartas(juego._cartasDisponibles),
           eligiendoCarta(juego._estado == EstadoJuego::SubiendoNivel),
           guardada(juego._partidaGuardada), infinito(juego._modoInfinito),
-          siguienteEnemigo(Enemigo::obtenerSiguienteId()),
           eliminados(juego._eliminadosRegistrados), costoCofre(juego._costoCofre),
           opcionReemplazo(static_cast<std::uint32_t>(juego._opcionReemplazo)),
           tiempoDano(juego.tiempoRestanteDanoContacto)
@@ -1998,7 +1995,6 @@ struct Juego::EstadoGuardado
     bool eligiendoCarta;
     bool guardada;
     bool infinito;
-    std::uint64_t siguienteEnemigo;
     int eliminados;
     int costoCofre;
     std::uint32_t opcionReemplazo;
@@ -2026,7 +2022,7 @@ struct Juego::EstadoGuardado
         if (!archivo(firma, version) || firma != FIRMA_PARTIDA || version != VERSION_PARTIDA ||
             !archivo(jugador, oleadas, partida, inventario, encuentros, estacion, generador,
                      armas, angulos, reflejadas, armaSeleccionada, cartas, eligiendoCarta,
-                     guardada, infinito, siguienteEnemigo, eliminados, costoCofre, opcionReemplazo, tiempoDano) ||
+                     guardada, infinito, eliminados, costoCofre, opcionReemplazo, tiempoDano) ||
             !archivo.lista(proyectiles, 20000, []
             {
                 return Proyectil({0, 0}, 0, 0, 1, 1, 0);
@@ -2036,15 +2032,9 @@ struct Juego::EstadoGuardado
             return false;
         }
         const int indiceArma = static_cast<int>(armaSeleccionada);
-        const auto& enemigos = oleadas.obtenerEnemigos();
-        const bool idsValidos = siguienteEnemigo > 0 && siguienteEnemigo < (std::uint64_t{1} << 63) &&
-            std::all_of(enemigos.begin(), enemigos.end(), [&](const Enemigo& enemigo)
-            {
-                return enemigo.obtenerIdInstancia() < siguienteEnemigo;
-            });
         const bool algunaCarta = std::any_of(cartas.begin(), cartas.end(), [](bool carta) { return carta; });
         return indiceArma >= 0 && indiceArma < static_cast<int>(armas.size()) &&
-            idsValidos && infinito == partida.fueVictoria() && (!guardada || infinito) &&
+            infinito == partida.fueVictoria() && (!guardada || infinito) &&
             eliminados >= 0 && costoCofre > 0 && opcionReemplazo <= 3 && tiempoDano >= 0.0f &&
             (!eligiendoCarta || (jugador.requiereElegirMejora() && algunaCarta)) &&
             (estacion.menuAbierto() ? buscarEstacionSeleccionada() != nullptr : opcionReemplazo == 3);
@@ -2059,8 +2049,7 @@ bool Juego::RecursoSuelo::transferirEstado(ArchivoPartidaEnCurso& archivo)
 
 bool Juego::guardarPartida()
 {
-    asegurarCarpetaDatos();
-    const std::string ruta = obtenerRutaDatos(ARCHIVO_PARTIDA_EN_CURSO);
+    const std::string ruta = ARCHIVO_PARTIDA_EN_CURSO;
     const std::string temporal = ruta + "." + std::to_string(_getpid()) + ".tmp";
     EstadoGuardado estado(*this);
     std::unique_ptr<FILE, decltype(&fclose)> archivo(fopen(temporal.c_str(), "wb"), fclose);
@@ -2086,7 +2075,7 @@ bool Juego::guardarPartida()
 
 bool Juego::reanudarPartida()
 {
-    const std::string ruta = obtenerRutaDatos(ARCHIVO_PARTIDA_EN_CURSO);
+    const std::string ruta = ARCHIVO_PARTIDA_EN_CURSO;
     std::unique_ptr<FILE, decltype(&fclose)> archivo(fopen(ruta.c_str(), "rb"), fclose);
     if (!archivo)
     {
@@ -2108,7 +2097,6 @@ bool Juego::reanudarPartida()
         return false;
     }
 
-    Enemigo::reservarIdentificadores(estado.siguienteEnemigo);
     jugador = std::move(estado.jugador);
     _gestorOleadas = std::move(estado.oleadas);
     _partida = estado.partida;
@@ -2148,7 +2136,7 @@ bool Juego::reanudarPartida()
 
 bool Juego::confirmarNuevaPartida()
 {
-    const std::string ruta = obtenerRutaDatos(ARCHIVO_PARTIDA_EN_CURSO);
+    const std::string ruta = ARCHIVO_PARTIDA_EN_CURSO;
     const std::string anterior = ruta + "." + std::to_string(_getpid()) + ".anterior";
     std::error_code error;
     const bool habiaGuardado = std::filesystem::exists(ruta, error);

@@ -1,7 +1,5 @@
 #include "ArchivoArmas.h"
 
-#include "CarpetaDatos.h"
-
 #include <cerrno>
 #include <cfloat>
 #include <cstdio>
@@ -85,8 +83,8 @@ bool RegistroArma::esValido() const
 
 bool ArchivoArmas::obtenerRuta(char* ruta, int capacidad) const
 {
-    const int cantidad = std::snprintf(ruta, capacidad, "%s/%s",
-                                      obtenerCarpetaDatos(), NOMBRE_ARCHIVO_ARMAS);
+    const int cantidad = std::snprintf(ruta, capacidad, "datos/%s",
+                                      NOMBRE_ARCHIVO_ARMAS);
     return cantidad >= 0 && cantidad < capacidad;
 }
 
@@ -246,7 +244,6 @@ bool ArchivoArmas::guardarCatalogo(const std::vector<RegistroArma>& catalogo) co
         return false;
     }
 
-    asegurarCarpetaDatos();
     FILE* archivo = fopen(temporal, "wb");
     if (archivo == nullptr)
     {

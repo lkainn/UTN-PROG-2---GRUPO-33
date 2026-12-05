@@ -1,7 +1,5 @@
 #include "ArchivoEnemigos.h"
 
-#include "CarpetaDatos.h"
-
 #include <cerrno>
 #include <cfloat>
 #include <cstdio>
@@ -111,7 +109,9 @@ void RegistroEnemigo::establecerVelocidad(float velocidad)
 bool RegistroEnemigo::establecerEliminado(bool eliminado)
 {
     // El enemigo basico (1) y el jefe (4) son obligatorios y no admiten baja logica.
-    if (eliminado && (_idEnemigo == BASICO + 1 || _idEnemigo == JEFE + 1))
+    const int idBasico = static_cast<int>(TipoEnemigo::Basico) + 1;
+    const int idJefe = static_cast<int>(TipoEnemigo::Jefe) + 1;
+    if (eliminado && (_idEnemigo == idBasico || _idEnemigo == idJefe))
     {
         return false;
     }
@@ -121,8 +121,10 @@ bool RegistroEnemigo::establecerEliminado(bool eliminado)
 
 bool RegistroEnemigo::esValido() const
 {
+    const int idBasico = static_cast<int>(TipoEnemigo::Basico) + 1;
+    const int idJefe = static_cast<int>(TipoEnemigo::Jefe) + 1;
     const bool bajaPermitida = !_eliminado ||
-                               (_idEnemigo != BASICO + 1 && _idEnemigo != JEFE + 1);
+                               (_idEnemigo != idBasico && _idEnemigo != idJefe);
 
     return _idEnemigo >= 1 && _idEnemigo <= CANTIDAD_VARIANTES_ENEMIGO &&
            bajaPermitida &&
@@ -136,8 +138,8 @@ bool RegistroEnemigo::esValido() const
 
 bool ArchivoEnemigos::obtenerRuta(char* ruta, int capacidad) const
 {
-    const int cantidad = std::snprintf(ruta, capacidad, "%s/%s",
-                                       obtenerCarpetaDatos(), NOMBRE_ARCHIVO_ENEMIGOS);
+    const int cantidad = std::snprintf(ruta, capacidad, "datos/%s",
+                                       NOMBRE_ARCHIVO_ENEMIGOS);
     return cantidad >= 0 && cantidad < capacidad;
 }
 
@@ -281,7 +283,6 @@ bool ArchivoEnemigos::guardarCatalogo(const std::vector<RegistroEnemigo>& catalo
         return false;
     }
 
-    asegurarCarpetaDatos();
     FILE* archivo = fopen(temporal, "wb");
     if (archivo == NULL)
     {
@@ -377,10 +378,10 @@ Enemigo crearEnemigo(TipoEnemigo tipo, float x, float y)
         return Enemigo(1, x, y, 48.0f, 48.0f, 100.0f, 1, 0, "Desconocido", 0, 0);
     }
 
-    int indice = BASICO;
-    if (tipo >= BASICO && tipo <= JEFE)
+    int indice = static_cast<int>(TipoEnemigo::Basico);
+    if (tipo >= TipoEnemigo::Basico && tipo <= TipoEnemigo::Jefe)
     {
-        indice = tipo;
+        indice = static_cast<int>(tipo);
     }
     return crearEnemigoDesdeCatalogo(catalogo[indice], x, y);
 }
