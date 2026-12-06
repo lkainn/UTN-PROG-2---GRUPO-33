@@ -1,6 +1,5 @@
 #include <SFML/Graphics.hpp>
 #include "EntornoDatosPrueba.h"
-#include "CarpetaDatos.h"
 #include "Arma.h"
 #include "Jugador.h"
 #include "GestorOleadas.h"
@@ -39,8 +38,8 @@ bool mismasImagenes(const sf::Image& primera, const sf::Image& segunda)
 
 sf::Image dibujarRadar(Juego& juego)
 {
-    // Completar los dos buffers de la ventana antes de comparar capturas.
-    for (int cuadro = 0; cuadro < 2; ++cuadro)
+    // Completar los buffers de la ventana (incluyendo triple buffer) antes de comparar capturas.
+    for (int cuadro = 0; cuadro < 4; ++cuadro)
     {
         juego.ventana.setView(juego.ventana.getDefaultView());
         juego.ventana.clear(sf::Color::Black);
@@ -55,11 +54,23 @@ sf::Image dibujarRadar(Juego& juego)
 bool probarIconosYBordes()
 {
     Minimapa minimapa;
+    bool todosCargados = true;
+    for (int i = 0; i < CANTIDAD_ICONOS_ENEMIGOS; i++)
+    {
+        if (!minimapa._iconoCargado[i])
+        {
+            todosCargados = false;
+        }
+    }
+    for (int i = 0; i < CANTIDAD_ICONOS_OBJETOS; i++)
+    {
+        if (!minimapa._objetoCargado[i])
+        {
+            todosCargados = false;
+        }
+    }
     bool correcto = comprobar(
-        std::all_of(minimapa._iconoCargado.begin(), minimapa._iconoCargado.end(),
-                    [](bool cargado) { return cargado; }) &&
-        std::all_of(minimapa._objetoCargado.begin(), minimapa._objetoCargado.end(),
-                    [](bool cargado) { return cargado; }),
+        todosCargados,
         "cargar los seis iconos desde el directorio de ejecucion");
 
     const Posicion jugador{100.0f, -200.0f};
@@ -106,13 +117,14 @@ bool probarIntegracion()
     Juego juego;
     juego.ventana.setVisible(false);
     juego.iniciarNuevaPartida();
-    juego._encuentros = EncuentroAleatorio(123u);
+    std::srand(123u);
+    juego._encuentros.reiniciar();
     juego._encuentros.generarAlrededor({0.0f, 0.0f});
     juego._encuentros.generarAlrededor({6000.0f, 6000.0f});
     ObjetoEncuentro* cofre = nullptr;
-    for (const auto& zona : juego._encuentros.obtenerZonas())
+    for (const ZonaEncuentro& zona : juego._encuentros.obtenerZonas())
     {
-        for (const ObjetoEncuentro& objeto : zona.second)
+        for (const ObjetoEncuentro& objeto : zona.objetos)
         {
             if (objeto.presente && objeto.tipo == TipoEncuentro::Cofre)
             {
@@ -146,8 +158,10 @@ bool probarIntegracion()
     correcto &= comprobar(juego._estado == Juego::EstadoJuego::Jugando &&
         mismasImagenes(despues, dibujarRadar(juego)),
         "Continuar reconstruye el mismo radar con enemigos y encuentros restaurados");
-    juego.dibujar();
-    juego.dibujar();
+    for (int cuadro = 0; cuadro < 4; ++cuadro)
+    {
+        juego.dibujar();
+    }
     sf::Texture captura(juego.ventana.getSize());
     captura.update(juego.ventana);
     correcto &= comprobar(captura.copyToImage().saveToFile(
