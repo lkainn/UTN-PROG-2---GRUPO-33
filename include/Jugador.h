@@ -1,20 +1,26 @@
-#pragma once
+#ifndef JUGADOR_H
+#define JUGADOR_H
 
 class ArchivoPartidaEnCurso;
 
 #include <SFML/Graphics.hpp>
 #include "TiposCompartidos.h"
 
-// Estructura para representar las mejoras de progresion
-struct Mejora {
-    int idMejora = 0;
-    char nombre[30] = "";
-    int nivelActual = 0;
-    int nivelMaximo = 1;
-    char descripcion[100] = "";
-    };
+// Estructura para representar las mejoras de progresion guardadas en Mejoras.dat
+struct Mejora
+{
+    int idMejora;
+    char nombre[30];
+    int nivelActual;
+    int nivelMaximo;
+    char descripcion[100];
 
-class Jugador {
+    Mejora(int id = 0, const char* nombreInicial = "", int actual = 0,
+           int maximo = 1, const char* descripcionInicial = "");
+};
+
+class Jugador
+{
 private:
     Posicion _posicion;
     float _velocidad;
@@ -25,10 +31,10 @@ private:
     int _experienciaSiguienteNivel;
     int _chatarra;
     bool _vivo;
-    int _mejorasPendientes = 0;
-    int _rebotes = 0;
+    int _mejorasPendientes;
+    int _rebotes;
 
-    sf::RectangleShape _formaGrafica;  // Representacion visual para pruebas
+    sf::RectangleShape _formaGrafica; // Representacion visual para pruebas
 
     void validarLimites();
     void moverEnDireccion(float direccionX, float direccionY);
@@ -36,8 +42,10 @@ private:
     bool guardarProgreso();
 
 public:
-    bool transferirEstado(ArchivoPartidaEnCurso& archivo);
     Jugador();
+
+    bool transferirEstado(ArchivoPartidaEnCurso& archivo);
+
     void procesarEntrada();
     void actualizar(bool limitarALaVentana = true);
     void recibirDano(int cantidad);
@@ -73,3 +81,5 @@ public:
     void setPosicion(Posicion pos);
     void cargarEstado(int vida, int nivel, int exp, int chatarra);
 };
+
+#endif // JUGADOR_H
