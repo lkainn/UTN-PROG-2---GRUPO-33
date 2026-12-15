@@ -5,7 +5,6 @@
 #include <cstdio>
 #include <cstring>
 #include <filesystem>
-#include <process.h>
 
 const char NOMBRE_ARCHIVO_ARMAS[] = "Armas.dat";
 const int CAPACIDAD_RUTA = 32768;

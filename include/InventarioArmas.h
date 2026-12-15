@@ -1,6 +1,5 @@
-#pragma once
-
-#include <cstddef>
+#ifndef INVENTARIO_ARMAS_H
+#define INVENTARIO_ARMAS_H
 
 class ArchivoPartidaEnCurso;
 
@@ -19,7 +18,7 @@ class OfertaArma
 {
 public:
     OfertaArma(int idArma = 0, RarezaMejora rareza = RarezaMejora::Comun,
-                bool especial = false);
+               bool especial = false);
 
     int obtenerIdArma() const;
     RarezaMejora obtenerRareza() const;
@@ -41,6 +40,8 @@ private:
 class BonificacionesArma
 {
 public:
+    BonificacionesArma();
+
     int obtenerPorcentajeDano() const;
     int obtenerPorcentajeCadencia() const;
     int obtenerEspeciales() const;
@@ -51,9 +52,9 @@ public:
 private:
     int sumarPorcentajes(int anterior, int aumento) const;
 
-    int _porcentajeDano = 0;
-    int _porcentajeCadencia = 0;
-    int _especiales = 0;
+    int _porcentajeDano;
+    int _porcentajeCadencia;
+    int _especiales;
 };
 
 class InventarioArmas
@@ -63,7 +64,7 @@ public:
     InventarioArmas();
     InventarioArmas(bool metralletaDisponible, bool escopetaDisponible, bool canonDisponible);
     void reiniciar();
-    int obtenerIdSlot(std::size_t slot) const;
+    int obtenerIdSlot(int slot) const;
     bool poseeArma(int idArma) const;
     bool puedeRecibirArma(int idArma) const;
     bool reemplazaPistola(int idArma) const;
@@ -77,3 +78,5 @@ private:
     BonificacionesArma _bonificaciones[CANTIDAD_ARMAS_INVENTARIO];
     bool _disponibles[CANTIDAD_ARMAS_INVENTARIO];
 };
+
+#endif // INVENTARIO_ARMAS_H

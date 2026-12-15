@@ -5,8 +5,10 @@
 #include <climits>
 
 OfertaArma::OfertaArma(int idArma, RarezaMejora rareza, bool especial)
-    : _idArma(idArma), _rareza(rareza), _especial(especial)
 {
+    _idArma = idArma;
+    _rareza = rareza;
+    _especial = especial;
 }
 
 int OfertaArma::obtenerIdArma() const
@@ -115,6 +117,13 @@ bool OfertaArma::transferirEstado(ArchivoPartidaEnCurso& archivo)
     return true;
 }
 
+BonificacionesArma::BonificacionesArma()
+{
+    _porcentajeDano = 0;
+    _porcentajeCadencia = 0;
+    _especiales = 0;
+}
+
 int BonificacionesArma::obtenerPorcentajeDano() const
 {
     return _porcentajeDano;
@@ -187,14 +196,21 @@ bool BonificacionesArma::transferirEstado(ArchivoPartidaEnCurso& archivo)
 }
 
 InventarioArmas::InventarioArmas()
-    : InventarioArmas(true, true, true)
 {
+    _disponibles[0] = true;
+    _disponibles[1] = true;
+    _disponibles[2] = true;
+    _disponibles[3] = true;
+    reiniciar();
 }
 
 InventarioArmas::InventarioArmas(bool metralletaDisponible, bool escopetaDisponible, bool canonDisponible)
-    : _slots{1, 0}, _bonificaciones{},
-      _disponibles{true, metralletaDisponible, escopetaDisponible, canonDisponible}
 {
+    _disponibles[0] = true;
+    _disponibles[1] = metralletaDisponible;
+    _disponibles[2] = escopetaDisponible;
+    _disponibles[3] = canonDisponible;
+    reiniciar();
 }
 
 void InventarioArmas::reiniciar()
@@ -207,9 +223,9 @@ void InventarioArmas::reiniciar()
     }
 }
 
-int InventarioArmas::obtenerIdSlot(std::size_t slot) const
+int InventarioArmas::obtenerIdSlot(int slot) const
 {
-    if (slot >= CANTIDAD_SLOTS_INVENTARIO)
+    if (slot < 0 || slot >= CANTIDAD_SLOTS_INVENTARIO)
     {
         return 0;
     }

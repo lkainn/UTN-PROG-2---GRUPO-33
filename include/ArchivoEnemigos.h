@@ -16,8 +16,7 @@ public:
     RegistroEnemigo(int idEnemigo = 0, const char* nombre = "", int vida = 0,
                     int dano = 0, float velocidad = 0.0f,
                     int experienciaOtorgada = 0, int chatarraOtorgada = 0,
-                    float ancho = 0.0f, float alto = 0.0f,
-                    bool eliminado = false);
+                    float ancho = 0.0f, float alto = 0.0f, bool eliminado = false);
 
     int obtenerIdEnemigo() const;
     const char* obtenerNombre() const;

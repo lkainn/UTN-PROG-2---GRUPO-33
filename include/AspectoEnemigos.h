@@ -1,22 +1,24 @@
-#pragma once
+#ifndef ASPECTO_ENEMIGOS_H
+#define ASPECTO_ENEMIGOS_H
 
 #include "Enemigo.h"
 #include "TiposCompartidos.h"
 
 #include <SFML/Graphics.hpp>
-#include <array>
-#include <cstdint>
-#include <string>
-#include <unordered_map>
 #include <vector>
+
+const int CANTIDAD_TIPOS_ENEMIGO = 4;
+const int CANTIDAD_DIRECCIONES = 8;
+const int MAX_ESTADOS_ENEMIGOS = 65;
 
 class AspectoEnemigos
 {
 public:
-    explicit AspectoEnemigos(const char* carpeta = "recursos/enemigos/mordaza_atlas",
-                            const char* carpetaZancudo = "recursos/enemigos/zancudo_atlas",
-                            const char* carpetaYunque = "recursos/enemigos/yunque_atlas",
-                            const char* carpetaDesguazador = "recursos/enemigos/desguazador_atlas");
+    AspectoEnemigos(const char* carpeta = "recursos/enemigos/mordaza_atlas",
+                    const char* carpetaZancudo = "recursos/enemigos/zancudo_atlas",
+                    const char* carpetaYunque = "recursos/enemigos/yunque_atlas",
+                    const char* carpetaDesguazador = "recursos/enemigos/desguazador_atlas");
+
     void actualizar(const std::vector<Enemigo>& enemigos,
                     FormaColision jugador, float segundos);
     void reiniciar();
@@ -26,30 +28,39 @@ public:
 private:
     struct EstadoVisual
     {
-        Posicion anterior{};
-        float fase = 0.0f;
-        float tiempoContacto = 0.0f;
-        int direccion = 1;
-        bool enMovimiento = false;
-        bool enContacto = false;
-        bool presente = false;
+        int idInstancia;
+        Posicion anterior;
+        float fase;
+        float tiempoContacto;
+        int direccion;
+        bool enMovimiento;
+        bool enContacto;
+        bool presente;
     };
 
     struct PaqueteAtlas
     {
-        std::array<sf::Texture, 8> texturas;
-        int celda = 192;
-        sf::Vector2f origen{};
-        float escala = 1.0f;
-        float zancada = 64.0f;
-        float proyeccion = 1.0f;
-        bool disponible = false;
+        sf::Texture texturas[CANTIDAD_DIRECCIONES];
+        int celda;
+        sf::Vector2f origen;
+        float escala;
+        float zancada;
+        float proyeccion;
+        bool disponible;
     };
 
-    std::array<PaqueteAtlas, 4> _paquetes;
-    std::unordered_map<std::uint64_t, EstadoVisual> _estados;
+    PaqueteAtlas _paquetes[CANTIDAD_TIPOS_ENEMIGO];
+    EstadoVisual _estados[MAX_ESTADOS_ENEMIGOS];
+    int _cantidadEstados;
 
-    bool cargarDesde(int indice, const std::string& carpeta, const char* formatoEsperado);
+    bool cargarPaquete(int indice, const char* carpeta, const char* formatoEsperado);
+    bool cargarDesde(int indice, const char* carpeta, const char* formatoEsperado);
+    bool formaValida(FormaColision forma) const;
+    EstadoVisual crearEstadoInicial() const;
+    int buscarIndiceEstado(int idInstancia) const;
+    void eliminarEstado(int indice);
     int obtenerDireccion(float x, float y, int anterior) const;
     int obtenerCuadro(const EstadoVisual& estado) const;
 };
+
+#endif // ASPECTO_ENEMIGOS_H
