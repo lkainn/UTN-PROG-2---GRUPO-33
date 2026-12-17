@@ -8,37 +8,37 @@
 
 #include <algorithm>
 #include <array>
+#include <cfloat>
+#include <climits>
+#include <cmath>
 #include <cstdint>
+#include <cstdio>
+#include <cstring>
 #include <filesystem>
-#include <fstream>
-#include <limits>
 #include <memory>
 #include <process.h>
 #include <string>
-#include <cmath>
 
-//std::min() recibe dos valores y devuelve el menor.
+const char ARCHIVO_PARTIDA_EN_CURSO[] = "datos/PartidaEnCurso.dat";
+const std::uint32_t FIRMA_PARTIDA = 0x54504953u;
+const std::uint32_t VERSION_PARTIDA = 1;
+const float VELOCIDAD_PROYECTIL = 800.0f;
+const float ANCHO_PROYECTIL_PISTOLA = 28.0f;
+const float ALTO_PROYECTIL_PISTOLA = 14.0f;
+const float ANCHO_PROYECTIL_METRALLETA = 14.0f;
+const float ALTO_PROYECTIL_METRALLETA = 6.0f;
+const float DISPERSION_ESCOPETA = 0.6981317f;
+const float PASO_ENERGIA = 8.0f;
+const float SEGUNDOS_ENTRE_DANOS_CONTACTO = 0.75f;
+const float DURACION_INDICADOR_DANIO = 0.8f;
+const float VELOCIDAD_INDICADOR_DANIO = 45.0f;
+const float RADIO_RECOLECCION = 90.0f;
+const float TAMANIO_RECURSO = 16.0f;
+const float SEPARACION_RECURSOS = 12.0f;
+const float DURACION_INDICADOR_RECURSO = 1.0f;
+const float VELOCIDAD_INDICADOR_RECURSO = 40.0f;
 
-namespace {
-constexpr const char* ARCHIVO_PARTIDA_EN_CURSO = "datos/PartidaEnCurso.dat";
-constexpr std::uint32_t FIRMA_PARTIDA = 0x54504953u;
-constexpr std::uint32_t VERSION_PARTIDA = 1;
-constexpr float VELOCIDAD_PROYECTIL = 800.0f;
-constexpr float ANCHO_PROYECTIL_PISTOLA = 28.0f;
-constexpr float ALTO_PROYECTIL_PISTOLA = 14.0f;
-constexpr float ANCHO_PROYECTIL_METRALLETA = 14.0f;
-constexpr float ALTO_PROYECTIL_METRALLETA = 6.0f;
-constexpr float DISPERSION_ESCOPETA = 0.6981317f;
-constexpr float PASO_ENERGIA = 8.0f;
-constexpr float SEGUNDOS_ENTRE_DANOS_CONTACTO = 0.75f;
-constexpr float DURACION_INDICADOR_DANIO = 0.8f;
-constexpr float VELOCIDAD_INDICADOR_DANIO = 45.0f;
-constexpr float RADIO_RECOLECCION = 90.0f;
-constexpr float TAMANIO_RECURSO = 16.0f;
-constexpr float SEPARACION_RECURSOS = 12.0f;
-constexpr float DURACION_INDICADOR_RECURSO = 1.0f;
-constexpr float VELOCIDAD_INDICADOR_RECURSO = 40.0f;
-sf::Color obtenerColorRareza(RarezaMejora rareza)
+static sf::Color obtenerColorRareza(RarezaMejora rareza)
 {
     switch (rareza)
     {
@@ -53,58 +53,75 @@ sf::Color obtenerColorRareza(RarezaMejora rareza)
             return sf::Color(205, 215, 225);
     }
 }
-sf::Color obtenerColorEnemigo(int idEnemigo)
+
+static sf::Color obtenerColorEnemigo(int idEnemigo)
 {
     switch (idEnemigo)
     {
         case 2:
             return sf::Color(235, 190, 60);
-
         case 3:
             return sf::Color(130, 115, 220);
-
         case 4:
             return sf::Color(255, 125, 25);
-
         case 1:
         default:
             return sf::Color(205, 70, 70);
     }
 }
 
-void configurarFiguraEnemigo(
-        sf::RectangleShape& figura, const Enemigo& enemigo,
-        int idEnemigo)
+static void configurarFiguraEnemigo(sf::RectangleShape& figura,
+                                    const Enemigo& enemigo,
+                                    int idEnemigo)
 {
     const FormaColision forma = enemigo.obtenerFormaColision();
-    figura.setSize({forma.obtenerAncho(), forma.obtenerAlto()});
-    figura.setPosition({forma.obtenerX(), forma.obtenerY()});
+    figura.setSize(sf::Vector2f(forma.obtenerAncho(), forma.obtenerAlto()));
+    figura.setPosition(sf::Vector2f(forma.obtenerX(), forma.obtenerY()));
     figura.setFillColor(obtenerColorEnemigo(idEnemigo));
 }
 
-Arma crearArma(const RegistroArma& registro, int cantidadProyectiles = 1,
-               float dispersion = 0.0f, int maximoImpactos = 1)
+static void dibujarUnEnemigo(sf::RenderWindow& ventana,
+                             AspectoEnemigos& aspectoEnemigos,
+                             const Enemigo& enemigo)
 {
-    return Arma(registro.obtenerIdArma(), registro.obtenerNombre(), registro.obtenerDano(), registro.obtenerVelocidadAtaque(),
-                registro.obtenerAlcance(), registro.obtenerNivelMaximo(), cantidadProyectiles, dispersion,
-                maximoImpactos);
+    if (!aspectoEnemigos.dibujar(ventana, enemigo))
+    {
+        sf::RectangleShape figura;
+        configurarFiguraEnemigo(figura, enemigo, enemigo.obtenerIdEnemigo());
+        ventana.draw(figura);
+    }
 }
 
-bool cargarFuenteDanio(sf::Font& fuente) {
-    constexpr std::array<const char*, 2> RUTAS_FUENTE{{
+static Arma crearArma(const RegistroArma& registro, int cantidadProyectiles = 1,
+                      float dispersion = 0.0f, int maximoImpactos = 1)
+{
+    return Arma(registro.obtenerIdArma(), registro.obtenerNombre(),
+                registro.obtenerDano(), registro.obtenerVelocidadAtaque(),
+                registro.obtenerAlcance(), registro.obtenerNivelMaximo(),
+                cantidadProyectiles, dispersion, maximoImpactos);
+}
+
+static bool cargarFuenteDanio(sf::Font& fuente)
+{
+    const char* rutasFuente[2] = {
         "recursos/Tuffy.ttf",
         "../../recursos/Tuffy.ttf"
-    }};
+    };
 
-    for (const char* ruta : RUTAS_FUENTE) {
-        std::ifstream archivo(ruta, std::ios::binary);
-        if (archivo.good() && fuente.openFromFile(ruta)) {
-            return true;
+    for (int i = 0; i < 2; i++)
+    {
+        FILE* archivo = std::fopen(rutasFuente[i], "rb");
+        if (archivo != NULL)
+        {
+            std::fclose(archivo);
+            if (fuente.openFromFile(rutasFuente[i]))
+            {
+                return true;
+            }
         }
     }
 
     return false;
-}
 }
 
 Juego::Juego()
@@ -123,10 +140,11 @@ Juego::Juego()
         return;
     }
 
-    ventana.create(sf::VideoMode({Configuracion::ANCHO_VENTANA, Configuracion::ALTO_VENTANA}),
+    ventana.create(sf::VideoMode(sf::Vector2u(Configuracion::ANCHO_VENTANA, Configuracion::ALTO_VENTANA)),
                    U"El \u00DAltimo Recolector");
     _inventarioArmas = InventarioArmas(!catalogoArmas[1].estaEliminada(),
-        !catalogoArmas[2].estaEliminada(), !catalogoArmas[3].estaEliminada());
+                                       !catalogoArmas[2].estaEliminada(),
+                                       !catalogoArmas[3].estaEliminada());
     armaPrueba = crearArma(catalogoArmas[0]);
     _metralletaPrueba = crearArma(catalogoArmas[1]);
     _escopetaPrueba = crearArma(catalogoArmas[2], 5, DISPERSION_ESCOPETA);
@@ -137,9 +155,17 @@ Juego::Juego()
     ventana.setKeyRepeatEnabled(false);
 
     reiniciarPrueba();
-    std::error_code error;
-    _continuacionDisponible = std::filesystem::is_regular_file(
-        ARCHIVO_PARTIDA_EN_CURSO, error);
+
+    FILE* archivoPartida = std::fopen(ARCHIVO_PARTIDA_EN_CURSO, "rb");
+    if (archivoPartida != NULL)
+    {
+        std::fclose(archivoPartida);
+        _continuacionDisponible = true;
+    }
+    else
+    {
+        _continuacionDisponible = false;
+    }
 }
 
 bool Juego::ejecutar()
@@ -162,14 +188,18 @@ bool Juego::ejecutar()
     return true;
 }
 
-void Juego::procesarEventos() {
-    while (const auto evento = ventana.pollEvent()) {
-        if (evento->is<sf::Event::Closed>()) {
+void Juego::procesarEventos()
+{
+    while (std::optional<sf::Event> evento = ventana.pollEvent())
+    {
+        if (evento->is<sf::Event::Closed>())
+        {
             salirDelJuego();
             continue;
         }
 
-        if (const auto* clic = evento->getIf<sf::Event::MouseButtonPressed>())
+        const sf::Event::MouseButtonPressed* clic = evento->getIf<sf::Event::MouseButtonPressed>();
+        if (clic != NULL)
         {
             if (clic->button == sf::Mouse::Button::Left)
             {
@@ -177,17 +207,24 @@ void Juego::procesarEventos() {
             }
         }
 
-        if (const auto* tecla = evento->getIf<sf::Event::KeyPressed>()) {
+        const sf::Event::KeyPressed* tecla = evento->getIf<sf::Event::KeyPressed>();
+        if (tecla != NULL)
+        {
             if (_estado != EstadoJuego::Jugando)
             {
                 procesarEntradaMenu(tecla->scancode);
                 continue;
             }
-            if (tecla->scancode == sf::Keyboard::Scancode::Escape) {
+            if (tecla->scancode == sf::Keyboard::Scancode::Escape)
+            {
                 manejarEscape();
-            } else if (tecla->scancode == sf::Keyboard::Scancode::R) {
+            }
+            else if (tecla->scancode == sf::Keyboard::Scancode::R)
+            {
                 reiniciarPrueba();
-            } else if (_estacionMejoras.menuAbierto()) {
+            }
+            else if (_estacionMejoras.menuAbierto())
+            {
                 if (_opcionReemplazo < 3)
                 {
                     if (tecla->scancode == sf::Keyboard::Scancode::Num1 ||
@@ -202,7 +239,7 @@ void Juego::procesarEventos() {
                     }
                 }
                 else if (tecla->scancode == sf::Keyboard::Scancode::Num1 ||
-                    tecla->scancode == sf::Keyboard::Scancode::Numpad1)
+                         tecla->scancode == sf::Keyboard::Scancode::Numpad1)
                 {
                     elegirMejoraEstacion(0);
                 }
@@ -216,28 +253,49 @@ void Juego::procesarEventos() {
                 {
                     elegirMejoraEstacion(2);
                 }
-            } else if (tecla->scancode == sf::Keyboard::Scancode::F) {
+            }
+            else if (tecla->scancode == sf::Keyboard::Scancode::F)
+            {
                 interactuarEncuentro();
-            } else if (tecla->scancode == sf::Keyboard::Scancode::K) {
+            }
+            else if (tecla->scancode == sf::Keyboard::Scancode::K)
+            {
                 jugador.recibirDano(20);
-            } else if (tecla->scancode == sf::Keyboard::Scancode::E) {
+            }
+            else if (tecla->scancode == sf::Keyboard::Scancode::E)
+            {
                 jugador.ganarExperiencia(40);
-            } else if (tecla->scancode == sf::Keyboard::Scancode::U) {
-                ventana.setTitle(comprarMejoraPermanente() ?
-                    "MEJORA PERMANENTE: Vida maxima aumentada" : "MEJORA NO DISPONIBLE");
+            }
+            else if (tecla->scancode == sf::Keyboard::Scancode::U)
+            {
+                if (comprarMejoraPermanente())
+                {
+                    ventana.setTitle("MEJORA PERMANENTE: Vida maxima aumentada");
+                }
+                else
+                {
+                    ventana.setTitle("MEJORA NO DISPONIBLE");
+                }
             }
         }
     }
 }
 
-void Juego::actualizar() {
+void Juego::actualizar()
+{
     if (_estado != EstadoJuego::Jugando)
     {
         relojFotogramas.restart();
         return;
     }
+
     // Limitar el salto reduce el riesgo de atravesar al enemigo si la ventana se pausa.
-    const float segundos = std::min(relojFotogramas.restart().asSeconds(), 0.05f);
+    float segundos = relojFotogramas.restart().asSeconds();
+    if (segundos > 0.05f)
+    {
+        segundos = 0.05f;
+    }
+
     if (_estacionMejoras.menuAbierto())
     {
         return;
@@ -252,6 +310,7 @@ void Juego::actualizar() {
         prepararCartas();
         return;
     }
+
     actualizarArmas(segundos);
     jugador.procesarEntrada();
     jugador.actualizar(false);
@@ -263,7 +322,7 @@ void Juego::actualizar() {
     actualizarIndicadoresDanio(segundos);
     actualizarProyectiles(segundos);
     _aspectoEnemigos.actualizar(_gestorOleadas.obtenerEnemigos(),
-                               jugador.getFormaColision(), segundos);
+                                jugador.getFormaColision(), segundos);
     actualizarRecursos(segundos);
     actualizarPartida(segundos);
     if (_estado == EstadoJuego::Jugando)
@@ -282,25 +341,41 @@ void Juego::actualizarEnemigos(float segundos)
 
 void Juego::actualizarPartida(float segundos)
 {
-    if (_modoInfinito ? _estado != EstadoJuego::Jugando : !_partida.estaEnCurso())
+    if (_modoInfinito)
+    {
+        if (_estado != EstadoJuego::Jugando)
+        {
+            return;
+        }
+    }
+    else if (!_partida.estaEnCurso())
     {
         return;
     }
+
     _partida.actualizar(segundos);
+
     int eliminados = _gestorOleadas.enemigosEliminados();
     bool jefeMuerto = _gestorOleadas.jefeFueDerrotado();
+
     // Incluir las muertes de este fotograma, aun pendientes de limpieza.
-    for (const Enemigo& enemigo : _gestorOleadas.obtenerEnemigos())
+    const std::vector<Enemigo>& enemigos = _gestorOleadas.obtenerEnemigos();
+    for (int i = 0; i < (int)enemigos.size(); i++)
     {
-        if (!enemigo.estaVivo())
+        if (!enemigos[i].estaVivo())
         {
-            ++eliminados;
-            jefeMuerto = jefeMuerto || enemigo.obtenerIdEnemigo() == 4;
+            eliminados++;
+            if (enemigos[i].obtenerIdEnemigo() == 4)
+            {
+                jefeMuerto = true;
+            }
         }
     }
+
     _partida.registrarEliminados(eliminados - _eliminadosRegistrados);
     _eliminadosRegistrados = eliminados;
     _partida.registrarNivel(jugador.getNivel());
+
     if (_modoInfinito)
     {
         if (!jugador.estaVivo())
@@ -319,110 +394,159 @@ void Juego::actualizarPartida(float segundos)
     {
         _partida.marcarVictoria();
     }
+
     if (!_partida.estaEnCurso())
     {
         ArchivoPartidas historial;
         _partidaGuardada = historial.agregar(_partida);
+
         ArchivoJugadores archivoJugador;
         RegistroJugador perfil = archivoJugador.leer();
-        perfil.establecerPuntajeMaximo(std::max(perfil.obtenerPuntajeMaximo(), _partida.obtenerPuntaje()));
-        perfil.establecerNivelMaximo(std::max(perfil.obtenerNivelMaximo(), jugador.getNivel()));
+
+        int puntajeMaximo = perfil.obtenerPuntajeMaximo();
+        if (_partida.obtenerPuntaje() > puntajeMaximo)
+        {
+            puntajeMaximo = _partida.obtenerPuntaje();
+        }
+        int nivelMaximo = perfil.obtenerNivelMaximo();
+        if (jugador.getNivel() > nivelMaximo)
+        {
+            nivelMaximo = jugador.getNivel();
+        }
+
+        perfil.establecerPuntajeMaximo(puntajeMaximo);
+        perfil.establecerNivelMaximo(nivelMaximo);
         perfil.establecerChatarraTotal(jugador.getChatarra());
         archivoJugador.guardar(perfil);
+
         _estado = EstadoJuego::Resultado;
         _opcionMenu = 0;
     }
 }
 
-void Juego::actualizarDanoContacto(float segundos) {
-    tiempoRestanteDanoContacto =
-        std::max(0.0f, tiempoRestanteDanoContacto - segundos);
+void Juego::actualizarDanoContacto(float segundos)
+{
+    tiempoRestanteDanoContacto -= segundos;
+    if (tiempoRestanteDanoContacto < 0.0f)
+    {
+        tiempoRestanteDanoContacto = 0.0f;
+    }
 
-    if (!jugador.estaVivo() || tiempoRestanteDanoContacto > 0.0f) {
+    if (!jugador.estaVivo() || tiempoRestanteDanoContacto > 0.0f)
+    {
         return;
     }
 
     const FormaColision formaJugador = jugador.getFormaColision();
-    for (const Enemigo& enemigo : _gestorOleadas.obtenerEnemigos())
+    const std::vector<Enemigo>& enemigos = _gestorOleadas.obtenerEnemigos();
+    for (int i = 0; i < (int)enemigos.size(); i++)
     {
-        if (!enemigo.estaVivo() ||
-            !_colisiones.hayInterseccion(
-                formaJugador, enemigo.obtenerFormaColision())) {
+        if (!enemigos[i].estaVivo() ||
+            !_colisiones.hayInterseccion(formaJugador, enemigos[i].obtenerFormaColision()))
+        {
             continue;
         }
 
         const int vidaAnterior = jugador.getVida();
-        jugador.recibirDano(enemigo.obtenerDano());
+        jugador.recibirDano(enemigos[i].obtenerDano());
         const int danoRecibido = vidaAnterior - jugador.getVida();
-        if (danoRecibido > 0) {
-            indicadoresDanio.push_back({
-                danoRecibido,
-                {formaJugador.obtenerX() + formaJugador.obtenerAncho() / 2.0f,
-                 formaJugador.obtenerY() - 12.0f},
-                DURACION_INDICADOR_DANIO
-            });
+        if (danoRecibido > 0)
+        {
+            IndicadorDanio indicador;
+            indicador.cantidad = danoRecibido;
+            indicador.posicion = Posicion(formaJugador.obtenerX() + formaJugador.obtenerAncho() / 2.0f,
+                                          formaJugador.obtenerY() - 12.0f);
+            indicador.tiempoRestante = DURACION_INDICADOR_DANIO;
+            indicadoresDanio.push_back(indicador);
             tiempoRestanteDanoContacto = SEGUNDOS_ENTRE_DANOS_CONTACTO;
         }
         break;
     }
 }
 
-void Juego::actualizarIndicadoresDanio(float segundos) {
-    for (IndicadorDanio& indicador : indicadoresDanio) {
-        indicador.posicion.desplazar(0.0f, -VELOCIDAD_INDICADOR_DANIO * segundos);
-        indicador.tiempoRestante -= segundos;
+void Juego::actualizarIndicadoresDanio(float segundos)
+{
+    int activos = 0;
+    for (int i = 0; i < (int)indicadoresDanio.size(); i++)
+    {
+        indicadoresDanio[i].posicion.desplazar(0.0f, -VELOCIDAD_INDICADOR_DANIO * segundos);
+        indicadoresDanio[i].tiempoRestante -= segundos;
+        if (indicadoresDanio[i].tiempoRestante > 0.0f)
+        {
+            if (activos != i)
+            {
+                indicadoresDanio[activos] = indicadoresDanio[i];
+            }
+            activos++;
+        }
     }
-
-    indicadoresDanio.erase(
-        std::remove_if(
-            indicadoresDanio.begin(), indicadoresDanio.end(),
-            [](const IndicadorDanio& indicador) {
-                return indicador.tiempoRestante <= 0.0f;
-            }),
-        indicadoresDanio.end());
+    while ((int)indicadoresDanio.size() > activos)
+    {
+        indicadoresDanio.pop_back();
+    }
 }
 
-void Juego::actualizarRecursos(float segundos) {
-    for (IndicadorRecurso& indicador : indicadoresRecurso) {
-        indicador.posicion.desplazar(0.0f, -VELOCIDAD_INDICADOR_RECURSO * segundos);
-        indicador.tiempoRestante -= segundos;
+void Juego::actualizarRecursos(float segundos)
+{
+    int indicadoresActivos = 0;
+    for (int i = 0; i < (int)indicadoresRecurso.size(); i++)
+    {
+        indicadoresRecurso[i].posicion.desplazar(0.0f, -VELOCIDAD_INDICADOR_RECURSO * segundos);
+        indicadoresRecurso[i].tiempoRestante -= segundos;
+        if (indicadoresRecurso[i].tiempoRestante > 0.0f)
+        {
+            if (indicadoresActivos != i)
+            {
+                indicadoresRecurso[indicadoresActivos] = indicadoresRecurso[i];
+            }
+            indicadoresActivos++;
+        }
+    }
+    while ((int)indicadoresRecurso.size() > indicadoresActivos)
+    {
+        indicadoresRecurso.pop_back();
     }
 
-    indicadoresRecurso.erase(
-        std::remove_if(
-            indicadoresRecurso.begin(), indicadoresRecurso.end(),
-            [](const IndicadorRecurso& indicador) {
-                return indicador.tiempoRestante <= 0.0f;
-            }),
-        indicadoresRecurso.end());
-
-    if (!jugador.estaVivo()) {
+    if (!jugador.estaVivo())
+    {
         return;
     }
 
     const Posicion posicionJugador = jugador.getPosicion();
-    auto recurso = recursosSuelo.begin();
-    while (recurso != recursosSuelo.end()) {
-        if (!_colisiones.estaDentroDeRadio(
-                posicionJugador, recurso->posicion, RADIO_RECOLECCION)) {
-            ++recurso;
+    int restantes = 0;
+    for (int i = 0; i < (int)recursosSuelo.size(); i++)
+    {
+        if (!_colisiones.estaDentroDeRadio(posicionJugador, recursosSuelo[i].posicion, RADIO_RECOLECCION))
+        {
+            if (restantes != i)
+            {
+                recursosSuelo[restantes] = recursosSuelo[i];
+            }
+            restantes++;
             continue;
         }
 
-        if (recurso->tipo == TipoRecurso::Experiencia) {
-            jugador.ganarExperiencia(recurso->cantidad);
-        } else {
-            jugador.ganarChatarra(recurso->cantidad);
-            _partida.registrarChatarra(recurso->cantidad);
+        if (recursosSuelo[i].tipo == TipoRecurso::Experiencia)
+        {
+            jugador.ganarExperiencia(recursosSuelo[i].cantidad);
+        }
+        else
+        {
+            jugador.ganarChatarra(recursosSuelo[i].cantidad);
+            _partida.registrarChatarra(recursosSuelo[i].cantidad);
         }
 
-        indicadoresRecurso.push_back({
-            recurso->tipo,
-            recurso->cantidad,
-            {posicionJugador.obtenerX() + 24.0f, posicionJugador.obtenerY() - 38.0f},
-            DURACION_INDICADOR_RECURSO
-        });
-        recurso = recursosSuelo.erase(recurso);
+        IndicadorRecurso indicador;
+        indicador.tipo = recursosSuelo[i].tipo;
+        indicador.cantidad = recursosSuelo[i].cantidad;
+        indicador.posicion = Posicion(posicionJugador.obtenerX() + 24.0f,
+                                      posicionJugador.obtenerY() - 38.0f);
+        indicador.tiempoRestante = DURACION_INDICADOR_RECURSO;
+        indicadoresRecurso.push_back(indicador);
+    }
+    while ((int)recursosSuelo.size() > restantes)
+    {
+        recursosSuelo.pop_back();
     }
 }
 
@@ -444,32 +568,40 @@ void Juego::actualizarProyectiles(float segundos)
     {
         return;
     }
+
     const FormaColision escenario = _escenario.obtenerAreaVisible();
-    auto& enemigos = _gestorOleadas.obtenerEnemigos();
-    for (Proyectil& proyectil : _proyectiles)
+    std::vector<Enemigo>& enemigos = _gestorOleadas.obtenerEnemigos();
+
+    for (int p = 0; p < (int)_proyectiles.size(); p++)
     {
+        Proyectil& proyectil = _proyectiles[p];
         float tiempoRestante = segundos;
         while (proyectil.estaActivo() && tiempoRestante > 0.0f)
         {
             float paso = tiempoRestante;
             if (proyectil.obtenerIdArma() == 4 && proyectil.obtenerVelocidad() > 0.0f)
             {
-                paso = std::min(paso, PASO_ENERGIA / proyectil.obtenerVelocidad());
+                const float pasoMaximo = PASO_ENERGIA / proyectil.obtenerVelocidad();
+                if (pasoMaximo < paso)
+                {
+                    paso = pasoMaximo;
+                }
             }
+
             proyectil.actualizar(paso);
             tiempoRestante -= paso;
             if (!proyectil.estaActivo())
             {
                 break;
             }
-            for (std::size_t indice = 0; indice < enemigos.size(); ++indice)
+
+            for (int indice = 0; indice < (int)enemigos.size(); indice++)
             {
                 Enemigo& enemigo = enemigos[indice];
                 int primeraParte = 0;
                 int segundaParte = 0;
                 if (enemigo.estaVivo() &&
-                    _colisiones.hayInterseccion(
-                        proyectil.obtenerFormaColision(), enemigo.obtenerFormaColision()) &&
+                    _colisiones.hayInterseccion(proyectil.obtenerFormaColision(), enemigo.obtenerFormaColision()) &&
                     obtenerPartesIdEnemigo(enemigo, primeraParte, segundaParte) &&
                     proyectil.registrarImpacto(primeraParte, segundaParte))
                 {
@@ -489,6 +621,7 @@ void Juego::actualizarProyectiles(float segundos)
                     }
                 }
             }
+
             if (proyectil.estaActivo() &&
                 !_colisiones.estaDentroDe(proyectil.obtenerFormaColision(), escenario))
             {
@@ -496,8 +629,9 @@ void Juego::actualizarProyectiles(float segundos)
             }
         }
     }
-    std::size_t cantidadActivos = 0;
-    for (std::size_t i = 0; i < _proyectiles.size(); ++i)
+
+    int cantidadActivos = 0;
+    for (int i = 0; i < (int)_proyectiles.size(); i++)
     {
         if (_proyectiles[i].estaActivo())
         {
@@ -505,10 +639,10 @@ void Juego::actualizarProyectiles(float segundos)
             {
                 _proyectiles[cantidadActivos] = _proyectiles[i];
             }
-            ++cantidadActivos;
+            cantidadActivos++;
         }
     }
-    while (_proyectiles.size() > cantidadActivos)
+    while ((int)_proyectiles.size() > cantidadActivos)
     {
         _proyectiles.pop_back();
     }
@@ -523,20 +657,25 @@ bool Juego::intentarRebote(Proyectil& proyectil, const std::vector<Enemigo>& ene
     {
         radio = distanciaRestante;
     }
+
     float distanciaMinima = radio * radio;
-    Posicion objetivo{};
+    Posicion objetivo;
     bool encontrado = false;
-    for (const Enemigo& enemigo : enemigos)
+
+    for (int i = 0; i < (int)enemigos.size(); i++)
     {
         int primeraParte = 0;
         int segundaParte = 0;
-        if (!enemigo.estaVivo() || !obtenerPartesIdEnemigo(enemigo, primeraParte, segundaParte) ||
+        if (!enemigos[i].estaVivo() ||
+            !obtenerPartesIdEnemigo(enemigos[i], primeraParte, segundaParte) ||
             proyectil.yaImpacto(primeraParte, segundaParte))
         {
             continue;
         }
-        const FormaColision forma = enemigo.obtenerFormaColision();
-        const Posicion centro{forma.obtenerX() + forma.obtenerAncho() / 2.0f, forma.obtenerY() + forma.obtenerAlto() / 2.0f};
+
+        const FormaColision forma = enemigos[i].obtenerFormaColision();
+        const Posicion centro(forma.obtenerX() + forma.obtenerAncho() / 2.0f,
+                              forma.obtenerY() + forma.obtenerAlto() / 2.0f);
         const float dx = centro.obtenerX() - origen.obtenerX();
         const float dy = centro.obtenerY() - origen.obtenerY();
         const float distancia = dx * dx + dy * dy;
@@ -547,10 +686,12 @@ bool Juego::intentarRebote(Proyectil& proyectil, const std::vector<Enemigo>& ene
             encontrado = true;
         }
     }
+
     return encontrado && proyectil.rebotarHacia(objetivo);
 }
 
-void Juego::dibujar() {
+void Juego::dibujar()
+{
     if (_estado == EstadoJuego::Ranking)
     {
         dibujarRanking();
@@ -566,37 +707,46 @@ void Juego::dibujar() {
         dibujarMenuPrincipal();
         return;
     }
+
     ventana.setView(_escenario.obtenerVista());
     ventana.clear(sf::Color(28, 31, 36));
     _escenario.dibujar(ventana);
     dibujarEncuentros();
     dibujarRecursos();
+
     std::vector<const Enemigo*> enemigosOrdenados;
-    for (const Enemigo& enemigo : _gestorOleadas.obtenerEnemigos())
+    const std::vector<Enemigo>& enemigos = _gestorOleadas.obtenerEnemigos();
+    for (int i = 0; i < (int)enemigos.size(); i++)
     {
-        if (enemigo.estaVivo())
+        if (enemigos[i].estaVivo())
         {
-            enemigosOrdenados.push_back(&enemigo);
+            enemigosOrdenados.push_back(&enemigos[i]);
         }
     }
-    std::stable_sort(enemigosOrdenados.begin(), enemigosOrdenados.end(),
-        [](const Enemigo* primero, const Enemigo* segundo)
-        {
-            const FormaColision a = primero->obtenerFormaColision();
-            const FormaColision b = segundo->obtenerFormaColision();
-            return a.obtenerY() + a.obtenerAlto() / 2.0f < b.obtenerY() + b.obtenerAlto() / 2.0f;
-        });
-    const auto dibujarEnemigo = [this](const Enemigo& enemigo)
+
+    // Ordenamiento estable por insercion segun el centro vertical de cada enemigo.
+    for (int i = 1; i < (int)enemigosOrdenados.size(); i++)
     {
-        if (!_aspectoEnemigos.dibujar(ventana, enemigo))
+        const Enemigo* actual = enemigosOrdenados[i];
+        const FormaColision formaActual = actual->obtenerFormaColision();
+        const float centroActual = formaActual.obtenerY() + formaActual.obtenerAlto() / 2.0f;
+        int j = i - 1;
+        while (j >= 0)
         {
-            sf::RectangleShape figura;
-            configurarFiguraEnemigo(figura, enemigo, enemigo.obtenerIdEnemigo());
-            ventana.draw(figura);
+            const FormaColision formaAnterior = enemigosOrdenados[j]->obtenerFormaColision();
+            const float centroAnterior = formaAnterior.obtenerY() + formaAnterior.obtenerAlto() / 2.0f;
+            if (centroAnterior <= centroActual)
+            {
+                break;
+            }
+            enemigosOrdenados[j + 1] = enemigosOrdenados[j];
+            j--;
         }
-    };
-    std::size_t siguienteEnemigo = 0;
-    while (siguienteEnemigo < enemigosOrdenados.size())
+        enemigosOrdenados[j + 1] = actual;
+    }
+
+    int siguienteEnemigo = 0;
+    while (siguienteEnemigo < (int)enemigosOrdenados.size())
     {
         const Enemigo& enemigo = *enemigosOrdenados[siguienteEnemigo];
         const FormaColision forma = enemigo.obtenerFormaColision();
@@ -604,19 +754,20 @@ void Juego::dibujar() {
         {
             break;
         }
-        dibujarEnemigo(enemigo);
-        ++siguienteEnemigo;
+        dibujarUnEnemigo(ventana, _aspectoEnemigos, enemigo);
+        siguienteEnemigo++;
     }
-    const bool herido = tiempoRestanteDanoContacto >
-        SEGUNDOS_ENTRE_DANOS_CONTACTO - 0.12f;
+
+    const bool herido = tiempoRestanteDanoContacto > SEGUNDOS_ENTRE_DANOS_CONTACTO - 0.12f;
     const int armaLejana = _inventarioArmas.obtenerIdSlot(1);
     if (armaLejana != 0)
     {
         _aspectoArmas.dibujarEnMano(ventana, obtenerAnclajeArma(1), _angulosArmas[1],
-                                  armaLejana, _armasReflejadas[1]);
+                                    armaLejana, _armasReflejadas[1]);
     }
+
     _aspectoJugador.dibujar(ventana, jugador.getPosicion(), jugador.estaVivo(), herido);
-    for (std::size_t slot = 0; slot < 2; ++slot)
+    for (int slot = 0; slot < 2; slot++)
     {
         const int idArma = _inventarioArmas.obtenerIdSlot(slot);
         if (idArma != 0)
@@ -624,22 +775,26 @@ void Juego::dibujar() {
             if (slot == 0)
             {
                 _aspectoArmas.dibujarEnMano(ventana, obtenerAnclajeArma(slot), _angulosArmas[slot],
-                                          idArma, _armasReflejadas[slot]);
+                                            idArma, _armasReflejadas[slot]);
             }
             _aspectoJugador.dibujarAgarre(ventana, jugador.getPosicion(), slot, jugador.estaVivo(), herido);
         }
     }
-    while (siguienteEnemigo < enemigosOrdenados.size())
+
+    while (siguienteEnemigo < (int)enemigosOrdenados.size())
     {
-        dibujarEnemigo(*enemigosOrdenados[siguienteEnemigo]);
-        ++siguienteEnemigo;
+        dibujarUnEnemigo(ventana, _aspectoEnemigos, *enemigosOrdenados[siguienteEnemigo]);
+        siguienteEnemigo++;
     }
-    for (const Proyectil& proyectil : _proyectiles)
+
+    for (int i = 0; i < (int)_proyectiles.size(); i++)
     {
-        _aspectoProyectiles.dibujar(ventana, proyectil);
+        _aspectoProyectiles.dibujar(ventana, _proyectiles[i]);
     }
+
     dibujarIndicadoresDanio();
     dibujarIndicadoresRecurso();
+
     ventana.setView(ventana.getDefaultView());
     dibujarInterfaz();
     dibujarMinimapa();
@@ -654,14 +809,20 @@ void Juego::dibujar() {
     ventana.display();
 }
 
-void Juego::dibujarRecursos() {
-    for (const RecursoSuelo& recurso : recursosSuelo) {
-        sf::RectangleShape figura({TAMANIO_RECURSO, TAMANIO_RECURSO});
-        figura.setOrigin({TAMANIO_RECURSO / 2.0f, TAMANIO_RECURSO / 2.0f});
-        figura.setPosition({recurso.posicion.obtenerX(), recurso.posicion.obtenerY()});
-        if (recurso.tipo == TipoRecurso::Experiencia) {
+void Juego::dibujarRecursos()
+{
+    for (int i = 0; i < (int)recursosSuelo.size(); i++)
+    {
+        sf::RectangleShape figura(sf::Vector2f(TAMANIO_RECURSO, TAMANIO_RECURSO));
+        figura.setOrigin(sf::Vector2f(TAMANIO_RECURSO / 2.0f, TAMANIO_RECURSO / 2.0f));
+        figura.setPosition(sf::Vector2f(recursosSuelo[i].posicion.obtenerX(),
+                                        recursosSuelo[i].posicion.obtenerY()));
+        if (recursosSuelo[i].tipo == TipoRecurso::Experiencia)
+        {
             figura.setFillColor(sf::Color(70, 220, 255));
-        } else {
+        }
+        else
+        {
             figura.setFillColor(sf::Color(255, 190, 55));
         }
         figura.setOutlineColor(sf::Color(240, 240, 240));
@@ -670,171 +831,220 @@ void Juego::dibujarRecursos() {
     }
 }
 
-void Juego::dibujarIndicadoresDanio() {
-    if (!fuenteDanioDisponible) {
+void Juego::dibujarIndicadoresDanio()
+{
+    if (!fuenteDanioDisponible)
+    {
         return;
     }
 
-    for (const IndicadorDanio& indicador : indicadoresDanio) {
-        const float proporcion =
-            std::clamp(indicador.tiempoRestante / DURACION_INDICADOR_DANIO,
-                       0.0f, 1.0f);
-        const auto transparencia =
-            static_cast<std::uint8_t>(255.0f * proporcion);
-        sf::Text texto(
-            fuenteDanio, "-" + std::to_string(indicador.cantidad), 22);
+    for (int i = 0; i < (int)indicadoresDanio.size(); i++)
+    {
+        float proporcion = indicadoresDanio[i].tiempoRestante / DURACION_INDICADOR_DANIO;
+        if (proporcion < 0.0f)
+        {
+            proporcion = 0.0f;
+        }
+        else if (proporcion > 1.0f)
+        {
+            proporcion = 1.0f;
+        }
+
+        const unsigned char transparencia = (unsigned char)(255.0f * proporcion);
+        char textoBuffer[32];
+        std::snprintf(textoBuffer, sizeof(textoBuffer), "-%d", indicadoresDanio[i].cantidad);
+
+        sf::Text texto(fuenteDanio, textoBuffer, 22);
         texto.setFillColor(sf::Color(255, 95, 95, transparencia));
         texto.setOutlineColor(sf::Color(45, 12, 12, transparencia));
         texto.setOutlineThickness(2.0f);
-        texto.setPosition({indicador.posicion.obtenerX(), indicador.posicion.obtenerY()});
+        texto.setPosition(sf::Vector2f(indicadoresDanio[i].posicion.obtenerX(),
+                                       indicadoresDanio[i].posicion.obtenerY()));
         ventana.draw(texto);
     }
 }
 
-void Juego::dibujarIndicadoresRecurso() {
-    if (!fuenteDanioDisponible) {
+void Juego::dibujarIndicadoresRecurso()
+{
+    if (!fuenteDanioDisponible)
+    {
         return;
     }
 
-    for (const IndicadorRecurso& indicador : indicadoresRecurso) {
-        const float proporcion =
-            std::clamp(indicador.tiempoRestante /
-                           DURACION_INDICADOR_RECURSO,
-                       0.0f, 1.0f);
-        const auto transparencia =
-            static_cast<std::uint8_t>(255.0f * proporcion);
-        const std::string etiqueta =
-            indicador.tipo == TipoRecurso::Experiencia
-                ? " EXP"
-                : " CHATARRA";
-        sf::Text texto(
-            fuenteDanio,
-            "+" + std::to_string(indicador.cantidad) + etiqueta,
-            20);
-        if (indicador.tipo == TipoRecurso::Experiencia) {
+    for (int i = 0; i < (int)indicadoresRecurso.size(); i++)
+    {
+        float proporcion = indicadoresRecurso[i].tiempoRestante / DURACION_INDICADOR_RECURSO;
+        if (proporcion < 0.0f)
+        {
+            proporcion = 0.0f;
+        }
+        else if (proporcion > 1.0f)
+        {
+            proporcion = 1.0f;
+        }
+
+        const unsigned char transparencia = (unsigned char)(255.0f * proporcion);
+        const char* etiqueta = " CHATARRA";
+        if (indicadoresRecurso[i].tipo == TipoRecurso::Experiencia)
+        {
+            etiqueta = " EXP";
+        }
+
+        char textoBuffer[64];
+        std::snprintf(textoBuffer, sizeof(textoBuffer), "+%d%s",
+                      indicadoresRecurso[i].cantidad, etiqueta);
+
+        sf::Text texto(fuenteDanio, textoBuffer, 20);
+        if (indicadoresRecurso[i].tipo == TipoRecurso::Experiencia)
+        {
             texto.setFillColor(sf::Color(70, 220, 255, transparencia));
-        } else {
+        }
+        else
+        {
             texto.setFillColor(sf::Color(255, 190, 55, transparencia));
         }
         texto.setOutlineColor(sf::Color(20, 20, 20, transparencia));
         texto.setOutlineThickness(2.0f);
-        texto.setPosition({indicador.posicion.obtenerX(), indicador.posicion.obtenerY()});
+        texto.setPosition(sf::Vector2f(indicadoresRecurso[i].posicion.obtenerX(),
+                                       indicadoresRecurso[i].posicion.obtenerY()));
         ventana.draw(texto);
     }
 }
 
-void Juego::dibujarInterfaz() {
-    if (!fuenteDanioDisponible) {
+void Juego::dibujarInterfaz()
+{
+    if (!fuenteDanioDisponible)
+    {
         return;
     }
 
-    sf::RectangleShape fondo({1250.0f, 58.0f});
-    fondo.setPosition({14.0f, 12.0f});
+    sf::RectangleShape fondo(sf::Vector2f(1250.0f, 58.0f));
+    fondo.setPosition(sf::Vector2f(14.0f, 12.0f));
     fondo.setFillColor(sf::Color(8, 10, 14, 215));
     fondo.setOutlineColor(sf::Color(110, 120, 135));
     fondo.setOutlineThickness(1.0f);
     ventana.draw(fondo);
 
-    // barra de vida grafica
-    float anchoBarraVida = 200.0f;
-    sf::RectangleShape fondoVida({anchoBarraVida, 18.0f});
-    fondoVida.setPosition({26.0f, 18.0f});
+    // Barra de vida grafica
+    const float anchoBarraVida = 200.0f;
+    sf::RectangleShape fondoVida(sf::Vector2f(anchoBarraVida, 18.0f));
+    fondoVida.setPosition(sf::Vector2f(26.0f, 18.0f));
     fondoVida.setFillColor(sf::Color(100, 20, 20));
     ventana.draw(fondoVida);
 
-    sf::RectangleShape rellenoVida({anchoBarraVida * jugador.getPorcentajeVida(), 18.0f});
-    rellenoVida.setPosition({26.0f, 18.0f});
+    sf::RectangleShape rellenoVida(sf::Vector2f(anchoBarraVida * jugador.getPorcentajeVida(), 18.0f));
+    rellenoVida.setPosition(sf::Vector2f(26.0f, 18.0f));
     rellenoVida.setFillColor(sf::Color(50, 205, 50));
     ventana.draw(rellenoVida);
 
-    // Texto sobre la barra de vida
-    sf::Text textoVida(fuenteDanio, "VIDA: " + std::to_string(jugador.getVida()) + "/" + std::to_string(jugador.getVidaMaxima()), 13);
-    textoVida.setPosition({32.0f, 19.0f});
+    char buffer[160];
+    std::snprintf(buffer, sizeof(buffer), "VIDA: %d/%d",
+                  jugador.getVida(), jugador.getVidaMaxima());
+    sf::Text textoVida(fuenteDanio, buffer, 13);
+    textoVida.setPosition(sf::Vector2f(32.0f, 19.0f));
     textoVida.setFillColor(sf::Color::White);
     ventana.draw(textoVida);
 
     // Barra de experiencia grafica
-    float anchoBarraExp = 200.0f;
-    sf::RectangleShape fondoExp({anchoBarraExp, 18.0f});
-    fondoExp.setPosition({26.0f, 42.0f});
+    const float anchoBarraExp = 200.0f;
+    sf::RectangleShape fondoExp(sf::Vector2f(anchoBarraExp, 18.0f));
+    fondoExp.setPosition(sf::Vector2f(26.0f, 42.0f));
     fondoExp.setFillColor(sf::Color(35, 40, 55));
     ventana.draw(fondoExp);
 
-    sf::RectangleShape rellenoExp({anchoBarraExp * jugador.getPorcentajeExperiencia(), 18.0f});
-    rellenoExp.setPosition({26.0f, 42.0f});
+    sf::RectangleShape rellenoExp(sf::Vector2f(anchoBarraExp * jugador.getPorcentajeExperiencia(), 18.0f));
+    rellenoExp.setPosition(sf::Vector2f(26.0f, 42.0f));
     rellenoExp.setFillColor(sf::Color(60, 180, 240));
     ventana.draw(rellenoExp);
 
-    sf::Text textoNivel(fuenteDanio, "NIVEL: " + std::to_string(jugador.getNivel()), 17);
-    textoNivel.setPosition({1185.0f, 17.0f});
+    std::snprintf(buffer, sizeof(buffer), "NIVEL: %d", jugador.getNivel());
+    sf::Text textoNivel(fuenteDanio, buffer, 17);
+    textoNivel.setPosition(sf::Vector2f(1185.0f, 17.0f));
     textoNivel.setFillColor(sf::Color(255, 235, 100));
     ventana.draw(textoNivel);
 
-    sf::Text textoExp(fuenteDanio, "EXP: " + std::to_string(jugador.getExperiencia()) + " / " + std::to_string(jugador.getExperienciaSiguienteNivel()), 13);
-    textoExp.setPosition({32.0f, 43.0f});
+    std::snprintf(buffer, sizeof(buffer), "EXP: %d / %d",
+                  jugador.getExperiencia(), jugador.getExperienciaSiguienteNivel());
+    sf::Text textoExp(fuenteDanio, buffer, 13);
+    textoExp.setPosition(sf::Vector2f(32.0f, 43.0f));
     textoExp.setFillColor(sf::Color::White);
     ventana.draw(textoExp);
 
-    sf::Text chatarra(fuenteDanio, "CHATARRA: " + std::to_string(jugador.getChatarra()), 17);
-    chatarra.setPosition({295.0f, 17.0f});
+    std::snprintf(buffer, sizeof(buffer), "CHATARRA: %d", jugador.getChatarra());
+    sf::Text chatarra(fuenteDanio, buffer, 17);
+    chatarra.setPosition(sf::Vector2f(295.0f, 17.0f));
     chatarra.setFillColor(sf::Color(255, 190, 55));
     ventana.draw(chatarra);
 
-    const std::string nombresArmas = std::string(obtenerNombreArma(_inventarioArmas.obtenerIdSlot(0))) +
-        (_inventarioArmas.obtenerIdSlot(1) == 0 ? "" :
-            " + " + std::string(obtenerNombreArma(_inventarioArmas.obtenerIdSlot(1))));
-    sf::Text nombreArma(fuenteDanio, "ARMAS: " + nombresArmas, 14);
-    nombreArma.setPosition({480.0f, 17.0f});
+    const int idSlot0 = _inventarioArmas.obtenerIdSlot(0);
+    const int idSlot1 = _inventarioArmas.obtenerIdSlot(1);
+    if (idSlot1 == 0)
+    {
+        std::snprintf(buffer, sizeof(buffer), "ARMAS: %s", obtenerNombreArma(idSlot0));
+    }
+    else
+    {
+        std::snprintf(buffer, sizeof(buffer), "ARMAS: %s + %s",
+                      obtenerNombreArma(idSlot0), obtenerNombreArma(idSlot1));
+    }
+    sf::Text nombreArma(fuenteDanio, buffer, 14);
+    nombreArma.setPosition(sf::Vector2f(480.0f, 17.0f));
     nombreArma.setFillColor(sf::Color(235, 235, 235));
     ventana.draw(nombreArma);
 
-    sf::Text oleada(
-        fuenteDanio, "OLEADA: " + std::to_string(_gestorOleadas.oleadaActual()) +
-        " | TIEMPO: " + std::to_string(static_cast<int>(_gestorOleadas.tiempoDePartida())) +
-        " s", 17);
-    oleada.setPosition({810.0f, 17.0f});
+    std::snprintf(buffer, sizeof(buffer), "OLEADA: %d | TIEMPO: %d s",
+                  _gestorOleadas.oleadaActual(), (int)_gestorOleadas.tiempoDePartida());
+    sf::Text oleada(fuenteDanio, buffer, 17);
+    oleada.setPosition(sf::Vector2f(810.0f, 17.0f));
     ventana.draw(oleada);
 
-    std::string slots = "1: " + std::string(obtenerNombreArma(_inventarioArmas.obtenerIdSlot(0)));
-    if (_inventarioArmas.obtenerIdSlot(0) == 1) {
-        slots += " (reemplazable)";
-    } else {
-        slots += " (fija)";
+    const char* estadoSlot0 = " (fija)";
+    if (idSlot0 == 1)
+    {
+        estadoSlot0 = " (reemplazable)";
     }
-    slots += " | 2: " + std::string(obtenerNombreArma(_inventarioArmas.obtenerIdSlot(1)));
-    if (_inventarioArmas.obtenerIdSlot(1) != 0) {
-        slots += " (fija)";
+    const char* estadoSlot1 = "";
+    if (idSlot1 != 0)
+    {
+        estadoSlot1 = " (fija)";
     }
-
-    sf::Text inventario(fuenteDanio, slots, 15);
-    inventario.setPosition({480.0f, 41.0f});
+    std::snprintf(buffer, sizeof(buffer), "1: %s%s | 2: %s%s",
+                  obtenerNombreArma(idSlot0), estadoSlot0,
+                  obtenerNombreArma(idSlot1), estadoSlot1);
+    sf::Text inventario(fuenteDanio, buffer, 15);
+    inventario.setPosition(sf::Vector2f(480.0f, 41.0f));
     inventario.setFillColor(sf::Color(200, 220, 245));
     ventana.draw(inventario);
 
-    std::string estadoJefe;
+    char estadoJefe[64];
+    estadoJefe[0] = '\0';
     if (_modoInfinito)
     {
-        estadoJefe = "MODO INFINITO";
+        std::snprintf(estadoJefe, sizeof(estadoJefe), "MODO INFINITO");
     }
     else if (_gestorOleadas.jefeEnCamino())
     {
-        estadoJefe = "JEFE EN " + std::to_string(static_cast<int>(std::ceil(_gestorOleadas.segundosParaElJefe()))) + " s";
+        std::snprintf(estadoJefe, sizeof(estadoJefe), "JEFE EN %d s",
+                      (int)std::ceil(_gestorOleadas.segundosParaElJefe()));
     }
     else if (_gestorOleadas.jefeEstaVivo())
     {
-        estadoJefe = "JEFE CHATARRERO EN EL MAPA";
+        std::snprintf(estadoJefe, sizeof(estadoJefe), "JEFE CHATARRERO EN EL MAPA");
     }
-    sf::Text resumen(fuenteDanio, "BAJAS: " + std::to_string(_partida.obtenerEnemigosEliminados()) +
-        " | PUNTAJE: " + std::to_string(_partida.obtenerPuntaje()) + "   " + estadoJefe, 20);
-    resumen.setPosition({26.0f, 110.0f});
+
+    std::snprintf(buffer, sizeof(buffer), "BAJAS: %d | PUNTAJE: %d   %s",
+                  _partida.obtenerEnemigosEliminados(), _partida.obtenerPuntaje(), estadoJefe);
+    sf::Text resumen(fuenteDanio, buffer, 20);
+    resumen.setPosition(sf::Vector2f(26.0f, 110.0f));
     resumen.setFillColor(sf::Color(255, 165, 70));
     resumen.setOutlineColor(sf::Color::Black);
     resumen.setOutlineThickness(2.0f);
     ventana.draw(resumen);
+
     if (_tiempoMensajeCofre > 0.0f)
     {
-        sf::Text mensaje(fuenteDanio, _mensajeCofre, 20);
-        mensaje.setPosition({26.0f, 78.0f});
+        sf::Text mensaje(fuenteDanio, _mensajeCofre.c_str(), 20);
+        mensaje.setPosition(sf::Vector2f(26.0f, 78.0f));
         mensaje.setFillColor(sf::Color(255, 215, 90));
         mensaje.setOutlineThickness(2.0f);
         mensaje.setOutlineColor(sf::Color::Black);
@@ -844,7 +1054,11 @@ void Juego::dibujarInterfaz() {
 
 void Juego::actualizarEncuentros(float segundos)
 {
-    _tiempoMensajeCofre = std::max(0.0f, _tiempoMensajeCofre - segundos);
+    _tiempoMensajeCofre -= segundos;
+    if (_tiempoMensajeCofre < 0.0f)
+    {
+        _tiempoMensajeCofre = 0.0f;
+    }
     if (jugador.estaVivo())
     {
         _encuentros.generarAlrededor(jugador.getPosicion());
@@ -857,12 +1071,33 @@ void Juego::interactuarEncuentro()
     {
         return;
     }
+
     const Posicion posicion = jugador.getPosicion();
     ObjetoEncuentro* cofre = _encuentros.buscarCercano(posicion, TipoEncuentro::Cofre);
     ObjetoEncuentro* estacion = _encuentros.buscarCercano(posicion, TipoEncuentro::Estacion);
-    if (cofre != nullptr && (estacion == nullptr ||
-        std::hypot(posicion.obtenerX() - cofre->posicion.obtenerX(), posicion.obtenerY() - cofre->posicion.obtenerY()) <
-        std::hypot(posicion.obtenerX() - estacion->posicion.obtenerX(), posicion.obtenerY() - estacion->posicion.obtenerY())))
+
+    bool elegirCofre = false;
+    if (cofre != NULL)
+    {
+        if (estacion == NULL)
+        {
+            elegirCofre = true;
+        }
+        else
+        {
+            const float dxCofre = posicion.obtenerX() - cofre->posicion.obtenerX();
+            const float dyCofre = posicion.obtenerY() - cofre->posicion.obtenerY();
+            const float dxEstacion = posicion.obtenerX() - estacion->posicion.obtenerX();
+            const float dyEstacion = posicion.obtenerY() - estacion->posicion.obtenerY();
+            if (dxCofre * dxCofre + dyCofre * dyCofre <
+                dxEstacion * dxEstacion + dyEstacion * dyEstacion)
+            {
+                elegirCofre = true;
+            }
+        }
+    }
+
+    if (elegirCofre)
     {
         intentarAbrirCofre();
     }
@@ -874,14 +1109,14 @@ void Juego::interactuarEncuentro()
 
 bool Juego::hayRecompensaCofre() const
 {
-    return jugador.getVidaMaxima() <= std::numeric_limits<int>::max() - 20;
+    return jugador.getVidaMaxima() <= INT_MAX - 20;
 }
 
 void Juego::intentarAbrirCofre()
 {
     ObjetoEncuentro* cofre = _encuentros.buscarCercano(jugador.getPosicion(), TipoEncuentro::Cofre);
 
-    if (cofre == nullptr || !jugador.estaVivo() ||
+    if (cofre == NULL || !jugador.estaVivo() ||
         _estacionMejoras.menuAbierto() || !hayRecompensaCofre() ||
         jugador.getChatarra() < _costoCofre)
     {
@@ -891,12 +1126,14 @@ void Juego::intentarAbrirCofre()
     {
         return;
     }
-    const long long metaExperiencia = 100LL + (jugador.getNivel() - 1LL) * 50;
+
+    const long long metaExperiencia = 100LL + ((long long)jugador.getNivel() - 1LL) * 50LL;
     const bool experienciaDisponible = jugador.getNivel() >= 1 &&
-        jugador.getNivel() < (std::numeric_limits<int>::max() - 100) / 50 &&
-        jugador.getExperiencia() < metaExperiencia &&
-        jugador.getExperiencia() <= std::numeric_limits<int>::max() - 40;
-    if (experienciaDisponible && std::uniform_int_distribution<int>(0, 1)(_generador) == 0)
+                                       jugador.getNivel() < (INT_MAX - 100) / 50 &&
+                                       jugador.getExperiencia() < metaExperiencia &&
+                                       jugador.getExperiencia() <= INT_MAX - 40;
+
+    if (experienciaDisponible && (_generador() % 2 == 0))
     {
         jugador.ganarExperiencia(40);
         _mensajeCofre = "CONTENEDOR: +40 experiencia para el personaje";
@@ -906,32 +1143,39 @@ void Juego::intentarAbrirCofre()
         jugador.aumentarVidaMaxima(20);
         _mensajeCofre = "CONTENEDOR: Blindaje +20 vida maxima y actual";
     }
+
     cofre->usado = true;
-    const long long siguienteCosto = (static_cast<long long>(_costoCofre) * 8 + 4) / 5;
-    _costoCofre = static_cast<int>(std::min(siguienteCosto,
-        static_cast<long long>(std::numeric_limits<int>::max())));
+    long long siguienteCosto = ((long long)_costoCofre * 8LL + 4LL) / 5LL;
+    if (siguienteCosto > (long long)INT_MAX)
+    {
+        siguienteCosto = (long long)INT_MAX;
+    }
+    _costoCofre = (int)siguienteCosto;
     _tiempoMensajeCofre = 5.0f;
-    ventana.setTitle(_mensajeCofre);
+    ventana.setTitle(_mensajeCofre.c_str());
 }
 
 void Juego::aplicarBonificacionesArmas()
 {
-    const std::array<Arma*, 4> armas{{&armaPrueba, &_metralletaPrueba,
-        &_escopetaPrueba, &_canonEnergiaPrueba}};
-    for (Arma* arma : armas)
+    Arma* armas[4] = {&armaPrueba, &_metralletaPrueba, &_escopetaPrueba, &_canonEnergiaPrueba};
+    for (int i = 0; i < 4; i++)
     {
-        const BonificacionesArma bonos = _inventarioArmas.obtenerBonificaciones(arma->obtenerId());
-        arma->configurarMejoras(bonos.obtenerPorcentajeDano(), bonos.obtenerPorcentajeCadencia(), bonos.obtenerEspeciales());
+        const BonificacionesArma bonos = _inventarioArmas.obtenerBonificaciones(armas[i]->obtenerId());
+        armas[i]->configurarMejoras(bonos.obtenerPorcentajeDano(),
+                                    bonos.obtenerPorcentajeCadencia(),
+                                    bonos.obtenerEspeciales());
     }
 }
 
 void Juego::dibujarEncuentros()
 {
     const FormaColision area = _escenario.obtenerAreaVisible();
-    for (const ZonaEncuentro& zona : _encuentros.obtenerZonas())
+    const std::list<ZonaEncuentro>& zonas = _encuentros.obtenerZonas();
+    for (std::list<ZonaEncuentro>::const_iterator it = zonas.begin(); it != zonas.end(); it++)
     {
-        for (const ObjetoEncuentro& objeto : zona.objetos)
+        for (int i = 0; i < 3; i++)
         {
+            const ObjetoEncuentro& objeto = it->objetos[i];
             if (!objeto.presente)
             {
                 continue;
@@ -958,49 +1202,67 @@ void Juego::dibujarEncuentros()
 void Juego::dibujarCofre(const ObjetoEncuentro& objeto)
 {
     const Posicion posicion = objeto.posicion;
-    const bool cerca = _colisiones.estaDentroDeRadio(
-        jugador.getPosicion(), posicion, 100.0f);
+    const bool cerca = _colisiones.estaDentroDeRadio(jugador.getPosicion(), posicion, 100.0f);
     const bool disponible = !objeto.usado && hayRecompensaCofre();
     const bool puedeAbrir = disponible && jugador.estaVivo() && jugador.getChatarra() >= _costoCofre;
     _aspectoEncuentros.dibujar(ventana, objeto, cerca, puedeAbrir);
+
     if (fuenteDanioDisponible)
     {
-        std::string etiqueta = objeto.usado ? "CONTENEDOR VACIO" :
-            "CONTENEDOR: " + std::to_string(_costoCofre) + " CHATARRA";
-        if (cerca && !objeto.usado)
+        char etiqueta[160];
+        if (objeto.usado)
         {
-            etiqueta += !disponible ? " | Sin recompensa disponible" :
-                (puedeAbrir ? " | F: abrir" : " | Falta chatarra");
+            std::snprintf(etiqueta, sizeof(etiqueta), "CONTENEDOR VACIO");
         }
+        else if (cerca)
+        {
+            const char* detalle = " | Falta chatarra";
+            if (!disponible)
+            {
+                detalle = " | Sin recompensa disponible";
+            }
+            else if (puedeAbrir)
+            {
+                detalle = " | F: abrir";
+            }
+            std::snprintf(etiqueta, sizeof(etiqueta), "CONTENEDOR: %d CHATARRA%s",
+                          _costoCofre, detalle);
+        }
+        else
+        {
+            std::snprintf(etiqueta, sizeof(etiqueta), "CONTENEDOR: %d CHATARRA", _costoCofre);
+        }
+
         sf::Text texto(fuenteDanio, etiqueta, 18);
-        texto.setPosition({posicion.obtenerX() - 100.0f, posicion.obtenerY() + 40.0f});
+        texto.setPosition(sf::Vector2f(posicion.obtenerX() - 100.0f, posicion.obtenerY() + 40.0f));
         texto.setOutlineThickness(1.0f);
         texto.setOutlineColor(sf::Color::Black);
         ventana.draw(texto);
     }
 }
 
-void Juego::generarRecompensa(const Enemigo& enemigo) {
+void Juego::generarRecompensa(const Enemigo& enemigo)
+{
     const Recompensa recompensa = enemigo.obtenerRecompensa();
     const FormaColision forma = enemigo.obtenerFormaColision();
-    const Posicion centro{
-        forma.obtenerX() + forma.obtenerAncho() / 2.0f,
-        forma.obtenerY() + forma.obtenerAlto() / 2.0f
-    };
+    const Posicion centro(forma.obtenerX() + forma.obtenerAncho() / 2.0f,
+                          forma.obtenerY() + forma.obtenerAlto() / 2.0f);
 
-    if (recompensa.obtenerExperiencia() > 0) {
-        recursosSuelo.push_back({
-            TipoRecurso::Experiencia,
-            recompensa.obtenerExperiencia(),
-            {centro.obtenerX() - SEPARACION_RECURSOS, centro.obtenerY()}
-        });
+    if (recompensa.obtenerExperiencia() > 0)
+    {
+        RecursoSuelo recursoExp;
+        recursoExp.tipo = TipoRecurso::Experiencia;
+        recursoExp.cantidad = recompensa.obtenerExperiencia();
+        recursoExp.posicion = Posicion(centro.obtenerX() - SEPARACION_RECURSOS, centro.obtenerY());
+        recursosSuelo.push_back(recursoExp);
     }
-    if (recompensa.obtenerChatarra() > 0) {
-        recursosSuelo.push_back({
-            TipoRecurso::Chatarra,
-            recompensa.obtenerChatarra(),
-            {centro.obtenerX() + SEPARACION_RECURSOS, centro.obtenerY()}
-        });
+    if (recompensa.obtenerChatarra() > 0)
+    {
+        RecursoSuelo recursoChatarra;
+        recursoChatarra.tipo = TipoRecurso::Chatarra;
+        recursoChatarra.cantidad = recompensa.obtenerChatarra();
+        recursoChatarra.posicion = Posicion(centro.obtenerX() + SEPARACION_RECURSOS, centro.obtenerY());
+        recursosSuelo.push_back(recursoChatarra);
     }
 }
 
@@ -1015,16 +1277,22 @@ void Juego::actualizarDisparoAutomatico()
     {
         return;
     }
+
     float alcance = 0.0f;
-    for (std::size_t slot = 0; slot < 2; ++slot)
+    for (int slot = 0; slot < 2; slot++)
     {
         const int idArma = _inventarioArmas.obtenerIdSlot(slot);
         if (idArma != 0)
         {
-            alcance = std::max(alcance, obtenerArmaPorId(idArma).obtenerAlcance());
+            const float alcanceArma = obtenerArmaPorId(idArma).obtenerAlcance();
+            if (alcanceArma > alcance)
+            {
+                alcance = alcanceArma;
+            }
         }
     }
-    Posicion objetivo{};
+
+    Posicion objetivo;
     float distanciaCuadrada = 0.0f;
     if (buscarObjetivo(alcance, objetivo, distanciaCuadrada))
     {
@@ -1035,9 +1303,11 @@ void Juego::actualizarDisparoAutomatico()
     {
         const Posicion direccion = _aspectoJugador.obtenerDireccionVista();
         const Posicion centro = jugador.getPosicion();
-        objetivo = {centro.obtenerX() + direccion.obtenerX() * 1000.0f, centro.obtenerY() + direccion.obtenerY() * 1000.0f};
+        objetivo = Posicion(centro.obtenerX() + direccion.obtenerX() * 1000.0f,
+                            centro.obtenerY() + direccion.obtenerY() * 1000.0f);
     }
-    for (std::size_t slot = 0; slot < 2; ++slot)
+
+    for (int slot = 0; slot < 2; slot++)
     {
         if (_inventarioArmas.obtenerIdSlot(slot) != 0)
         {
@@ -1050,30 +1320,28 @@ void Juego::actualizarDisparoAutomatico()
 bool Juego::buscarObjetivo(float alcance, Posicion& centroObjetivo, float& distanciaMinima) const
 {
     const FormaColision formaJugador = jugador.getFormaColision();
-    const Posicion centroJugador{
-        formaJugador.obtenerX() + formaJugador.obtenerAncho() / 2.0f,
-        formaJugador.obtenerY() + formaJugador.obtenerAlto() / 2.0f
-    };
+    const Posicion centroJugador(formaJugador.obtenerX() + formaJugador.obtenerAncho() / 2.0f,
+                                 formaJugador.obtenerY() + formaJugador.obtenerAlto() / 2.0f);
 
     bool hayObjetivo = false;
-    distanciaMinima = std::numeric_limits<float>::max();
+    distanciaMinima = FLT_MAX;
     const FormaColision areaVisible = _escenario.obtenerAreaVisible();
-    for (const Enemigo& enemigo : _gestorOleadas.obtenerEnemigos())
+    const std::vector<Enemigo>& enemigos = _gestorOleadas.obtenerEnemigos();
+
+    for (int i = 0; i < (int)enemigos.size(); i++)
     {
-        if (!enemigo.estaVivo()) {
+        if (!enemigos[i].estaVivo())
+        {
             continue;
         }
 
-        const FormaColision formaEnemigo =
-            enemigo.obtenerFormaColision();
-        const Posicion centroEnemigo{
-            formaEnemigo.obtenerX() + formaEnemigo.obtenerAncho() / 2.0f,
-            formaEnemigo.obtenerY() + formaEnemigo.obtenerAlto() / 2.0f
-        };
+        const FormaColision formaEnemigo = enemigos[i].obtenerFormaColision();
+        const Posicion centroEnemigo(formaEnemigo.obtenerX() + formaEnemigo.obtenerAncho() / 2.0f,
+                                     formaEnemigo.obtenerY() + formaEnemigo.obtenerAlto() / 2.0f);
         const float diferenciaX = centroEnemigo.obtenerX() - centroJugador.obtenerX();
         const float diferenciaY = centroEnemigo.obtenerY() - centroJugador.obtenerY();
-        const float distanciaCuadrada =
-            diferenciaX * diferenciaX + diferenciaY * diferenciaY;
+        const float distanciaCuadrada = diferenciaX * diferenciaX + diferenciaY * diferenciaY;
+
         if (!std::isfinite(distanciaCuadrada) ||
             distanciaCuadrada > alcance * alcance ||
             centroEnemigo.obtenerX() < areaVisible.obtenerX() ||
@@ -1083,7 +1351,8 @@ bool Juego::buscarObjetivo(float alcance, Posicion& centroObjetivo, float& dista
         {
             continue;
         }
-        if (distanciaCuadrada < distanciaMinima) {
+        if (distanciaCuadrada < distanciaMinima)
+        {
             distanciaMinima = distanciaCuadrada;
             hayObjetivo = true;
             centroObjetivo = centroEnemigo;
