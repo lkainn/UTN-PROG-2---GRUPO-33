@@ -1,17 +1,13 @@
 #pragma once
 
 #include "TiposCompartidos.h"
-
 #include <vector>
-
-class ArchivoPartidaEnCurso;
 
 class ImpactoProyectil
 {
 public:
     ImpactoProyectil(int primeraParte = 0, int segundaParte = 0);
     bool coincideCon(int primeraParte, int segundaParte) const;
-    bool transferirEstado(ArchivoPartidaEnCurso& archivo);
 
 private:
     int _primeraParte;
@@ -22,10 +18,9 @@ class Proyectil
 {
 public:
     Proyectil(Posicion posicion, float velocidadX, float velocidadY,
-              float ancho, float alto, int dano, int idArma = 0,
-              int maximoImpactos = 1);
+              float ancho, float alto, int dano,
+              int idArma = 0, int maximoImpactos = 1);
 
-    bool transferirEstado(ArchivoPartidaEnCurso& archivo);
     void actualizar(float segundos);
     void desactivar();
     void limitarAlcance(float alcance);

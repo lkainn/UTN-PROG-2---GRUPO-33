@@ -1,13 +1,10 @@
-#pragma once
+#ifndef ESTACION_MEJORAS_H
+#define ESTACION_MEJORAS_H
 
 #include "InventarioArmas.h"
 #include "TiposCompartidos.h"
 
-#include <cstddef>
-#include <random>
 #include <vector>
-
-class ArchivoPartidaEnCurso;
 
 const int CANTIDAD_OFERTAS_ESTACION = 3;
 
@@ -18,9 +15,8 @@ public:
     bool correspondeA(int zonaX, int zonaY) const;
     bool estaAntesDe(int zonaX, int zonaY) const;
     bool estaAntesDe(const OfertasZonaEstacion& otra) const;
-    OfertaArma obtenerOferta(std::size_t indice) const;
-    void establecerOferta(std::size_t indice, const OfertaArma& oferta);
-    bool transferirEstado(ArchivoPartidaEnCurso& archivo);
+    OfertaArma obtenerOferta(int indice) const;
+    void establecerOferta(int indice, const OfertaArma& oferta);
 
 private:
     int _zonaX;
@@ -31,7 +27,6 @@ private:
 class EstacionMejoras
 {
 public:
-    bool transferirEstado(ArchivoPartidaEnCurso& archivo);
     EstacionMejoras();
     Posicion obtenerPosicion() const;
     void establecerPosicion(Posicion posicion);
@@ -39,25 +34,26 @@ public:
     bool estaCerca(Posicion posicion) const;
     bool puedeComprar(Posicion posicion, int chatarra) const;
     bool menuAbierto() const;
-    void abrirMenu(const InventarioArmas& inventario, std::mt19937& generador);
+    void abrirMenu(const InventarioArmas& inventario);
     void cancelarCompra();
-    bool confirmarEleccion(std::size_t indice, InventarioArmas& inventario,
+    bool confirmarEleccion(int indice, InventarioArmas& inventario,
                            bool confirmarReemplazo = false);
-    OfertaArma obtenerOferta(std::size_t indice) const;
-    bool describirOpcion(std::size_t indice, const char* nombreArma,
-                         char* texto, std::size_t capacidad) const;
+    OfertaArma obtenerOferta(int indice) const;
+    bool describirOpcion(int indice, const char* nombreArma,
+                         char* texto, int capacidad) const;
 
 private:
     Posicion _posicion;
     int _costo;
     bool _menuAbierto;
-    std::vector<OfertaArma> _ofertas;
+    OfertaArma _ofertas[CANTIDAD_OFERTAS_ESTACION];
     std::vector<OfertasZonaEstacion> _ofertasGuardadas;
-    OfertaArma generarOferta(int idArma, const InventarioArmas& inventario,
-                             std::mt19937& generador) const;
-    bool agregarTexto(char* texto, std::size_t capacidad, std::size_t& longitud,
+
+    OfertaArma generarOferta(int idArma, const InventarioArmas& inventario) const;
+    bool agregarTexto(char* texto, int capacidad, int& longitud,
                       const char* fragmento) const;
-    bool agregarPorcentaje(char* texto, std::size_t capacidad, std::size_t& longitud,
+    bool agregarPorcentaje(char* texto, int capacidad, int& longitud,
                            int porcentaje, const char* detalle) const;
-    bool transferirDatos(ArchivoPartidaEnCurso& archivo);
 };
+
+#endif // ESTACION_MEJORAS_H

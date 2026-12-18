@@ -1,8 +1,6 @@
 #ifndef INVENTARIO_ARMAS_H
 #define INVENTARIO_ARMAS_H
 
-class ArchivoPartidaEnCurso;
-
 const int CANTIDAD_ARMAS_INVENTARIO = 4;
 const int CANTIDAD_SLOTS_INVENTARIO = 2;
 
@@ -27,7 +25,6 @@ public:
     int obtenerPorcentajeDano() const;
     int obtenerPorcentajeCadencia() const;
     bool esValida() const;
-    bool transferirEstado(ArchivoPartidaEnCurso& archivo);
 
 private:
     int obtenerIndiceRareza() const;
@@ -47,7 +44,6 @@ public:
     int obtenerEspeciales() const;
     bool puedeMejorarEspecial(int idArma) const;
     bool aplicarOferta(const OfertaArma& oferta);
-    bool transferirEstado(ArchivoPartidaEnCurso& archivo);
 
 private:
     int sumarPorcentajes(int anterior, int aumento) const;
@@ -60,7 +56,6 @@ private:
 class InventarioArmas
 {
 public:
-    bool transferirEstado(ArchivoPartidaEnCurso& archivo);
     InventarioArmas();
     InventarioArmas(bool metralletaDisponible, bool escopetaDisponible, bool canonDisponible);
     void reiniciar();

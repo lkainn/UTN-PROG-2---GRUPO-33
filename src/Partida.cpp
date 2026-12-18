@@ -1,5 +1,4 @@
 #include "Partida.h"
-#include "ArchivoPartidaEnCurso.h"
 
 const int Partida::PUNTOS_POR_ENEMIGO = 10;
 const int Partida::PUNTOS_POR_CHATARRA = 2;
@@ -150,21 +149,4 @@ void Partida::recalcularPuntaje()
         total = MAXIMO;
     }
     _puntaje = (int)total;
-}
-
-bool Partida::transferirEstado(ArchivoPartidaEnCurso& archivo)
-{
-    if (!archivo(_idPartida, _idJugador, _nivelAlcanzado, _enemigosEliminados,
-                 _chatarraObtenida, _duracionSegundos, _resultado) ||
-        _idPartida < 0 || _idJugador < 1 || _nivelAlcanzado < 1 || _enemigosEliminados < 0 ||
-        _chatarraObtenida < 0 || _duracionSegundos < 0.0f || _duracionSegundos >= 1.0e9f ||
-        (_resultado != ResultadoPartida::EnCurso && _resultado != ResultadoPartida::Victoria))
-    {
-        return false;
-    }
-    if (archivo.leyendo())
-    {
-        recalcularPuntaje();
-    }
-    return true;
 }

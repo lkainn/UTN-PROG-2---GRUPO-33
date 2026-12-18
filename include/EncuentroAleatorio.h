@@ -1,8 +1,6 @@
 #ifndef ENCUENTRO_ALEATORIO_H
 #define ENCUENTRO_ALEATORIO_H
 
-class ArchivoPartidaEnCurso;
-
 #include "TiposCompartidos.h"
 #include <array>
 #include <list>
@@ -17,22 +15,16 @@ struct ObjetoEncuentro {
     Posicion posicion;
     bool usado;
     bool presente;
-
-    bool transferirEstado(ArchivoPartidaEnCurso& archivo);
 };
 
 struct ZonaEncuentro {
     int x;
     int y;
     std::array<ObjetoEncuentro, 3> objetos;
-
-    bool transferirEstado(ArchivoPartidaEnCurso& archivo);
 };
 
 class EncuentroAleatorio {
 public:
-    bool transferirEstado(ArchivoPartidaEnCurso& archivo);
-
     EncuentroAleatorio();
 
     void reiniciar();

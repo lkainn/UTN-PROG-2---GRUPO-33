@@ -1,4 +1,5 @@
-#pragma once
+#ifndef ARCHIVO_ARMAS_H
+#define ARCHIVO_ARMAS_H
 
 #include <cstdio>
 #include <vector>
@@ -46,3 +47,5 @@ private:
     bool ordenarCatalogo(const std::vector<RegistroArma>& registros,
                          std::vector<RegistroArma>& ordenados) const;
 };
+
+#endif // ARCHIVO_ARMAS_H

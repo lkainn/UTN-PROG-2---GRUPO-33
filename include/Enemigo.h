@@ -1,8 +1,6 @@
 #ifndef ENEMIGO_H
 #define ENEMIGO_H
 
-class ArchivoPartidaEnCurso;
-
 #include "TiposCompartidos.h"
 
 enum class TipoEnemigo {
@@ -26,8 +24,6 @@ private:
     int chatarraOtorgada;
 
 public:
-    bool transferirEstado(ArchivoPartidaEnCurso& archivo);
-
     Enemigo(int _idEnemigo, float _x, float _y, float _ancho, float _alto,
             float _velocidad, int _vida, int _dano, const char* _nombre,
             int _experienciaOtorgada, int _chatarraOtorgada);

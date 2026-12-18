@@ -1,8 +1,6 @@
 #ifndef JUGADOR_H
 #define JUGADOR_H
 
-class ArchivoPartidaEnCurso;
-
 #include <SFML/Graphics.hpp>
 #include "TiposCompartidos.h"
 
@@ -43,8 +41,6 @@ private:
 
 public:
     Jugador();
-
-    bool transferirEstado(ArchivoPartidaEnCurso& archivo);
 
     void procesarEntrada();
     void actualizar(bool limitarALaVentana = true);

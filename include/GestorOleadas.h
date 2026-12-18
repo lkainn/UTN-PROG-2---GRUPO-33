@@ -1,8 +1,6 @@
 #ifndef GESTOR_OLEADAS_H
 #define GESTOR_OLEADAS_H
 
-class ArchivoPartidaEnCurso;
-
 #include "ArchivoEnemigos.h"
 #include "Enemigo.h"
 #include "TiposCompartidos.h"
@@ -11,8 +9,6 @@ class ArchivoPartidaEnCurso;
 
 class GestorOleadas {
 public:
-    bool transferirEstado(ArchivoPartidaEnCurso& archivo);
-
     GestorOleadas();
 
     void actualizar(Posicion posicionJugador, float dt);

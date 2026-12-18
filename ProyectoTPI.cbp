@@ -51,7 +51,6 @@
 		<Unit filename="include/ArchivoEnemigos.h" />
 		<Unit filename="include/ArchivoJugadores.h" />
 		<Unit filename="include/ArchivoMejoras.h" />
-		<Unit filename="include/ArchivoPartidaEnCurso.h" />
 		<Unit filename="include/ArchivoPartidas.h" />
 		<Unit filename="include/Arma.h" />
 		<Unit filename="include/AspectoArmas.h" />

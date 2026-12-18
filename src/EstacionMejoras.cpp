@@ -1,23 +1,27 @@
 #include "EstacionMejoras.h"
 
-#include "ArchivoPartidaEnCurso.h"
 #include "SistemaColisiones.h"
 
-#include <algorithm>
 #include <cfloat>
 #include <climits>
 #include <cmath>
+#include <cstdio>
+#include <cstdlib>
 
 const float RADIO_ESTACION = 100.0f;
 const double TAMANIO_ZONA_ESTACION = 1200.0;
 const int LIMITE_COMUN = 60;
 const int LIMITE_RARA = 85;
 const int LIMITE_EPICA = 97;
-const int MAXIMO_ZONAS_ESTACION = 100000;
 
 OfertasZonaEstacion::OfertasZonaEstacion(int zonaX, int zonaY)
-    : _zonaX(zonaX), _zonaY(zonaY), _ofertas{}
 {
+    _zonaX = zonaX;
+    _zonaY = zonaY;
+    for (int i = 0; i < CANTIDAD_OFERTAS_ESTACION; i++)
+    {
+        _ofertas[i] = OfertaArma();
+    }
 }
 
 bool OfertasZonaEstacion::correspondeA(int zonaX, int zonaY) const
@@ -35,32 +39,32 @@ bool OfertasZonaEstacion::estaAntesDe(const OfertasZonaEstacion& otra) const
     return estaAntesDe(otra._zonaX, otra._zonaY);
 }
 
-OfertaArma OfertasZonaEstacion::obtenerOferta(std::size_t indice) const
+OfertaArma OfertasZonaEstacion::obtenerOferta(int indice) const
 {
-    if (indice >= CANTIDAD_OFERTAS_ESTACION)
+    if (indice < 0 || indice >= CANTIDAD_OFERTAS_ESTACION)
     {
         return OfertaArma();
     }
     return _ofertas[indice];
 }
 
-void OfertasZonaEstacion::establecerOferta(std::size_t indice, const OfertaArma& oferta)
+void OfertasZonaEstacion::establecerOferta(int indice, const OfertaArma& oferta)
 {
-    if (indice < CANTIDAD_OFERTAS_ESTACION && oferta.esValida())
+    if (indice >= 0 && indice < CANTIDAD_OFERTAS_ESTACION && oferta.esValida())
     {
         _ofertas[indice] = oferta;
     }
 }
 
-bool OfertasZonaEstacion::transferirEstado(ArchivoPartidaEnCurso& archivo)
-{
-    return archivo(_zonaX, _zonaY, _ofertas[0], _ofertas[1], _ofertas[2]);
-}
-
 EstacionMejoras::EstacionMejoras()
-    : _posicion{1100.0f, 540.0f}, _costo(10), _menuAbierto(false),
-      _ofertas(CANTIDAD_OFERTAS_ESTACION), _ofertasGuardadas{}
 {
+    _posicion = Posicion(1100.0f, 540.0f);
+    _costo = 10;
+    _menuAbierto = false;
+    for (int i = 0; i < CANTIDAD_OFERTAS_ESTACION; i++)
+    {
+        _ofertas[i] = OfertaArma();
+    }
 }
 
 Posicion EstacionMejoras::obtenerPosicion() const
@@ -85,7 +89,7 @@ int EstacionMejoras::obtenerCosto() const
 
 bool EstacionMejoras::estaCerca(Posicion posicion) const
 {
-    const SistemaColisiones colisiones;
+    SistemaColisiones colisiones;
     return colisiones.estaDentroDeRadio(_posicion, posicion, RADIO_ESTACION);
 }
 
@@ -99,17 +103,16 @@ bool EstacionMejoras::menuAbierto() const
     return _menuAbierto;
 }
 
-OfertaArma EstacionMejoras::generarOferta(int idArma, const InventarioArmas& inventario,
-                                        std::mt19937& generador) const
+OfertaArma EstacionMejoras::generarOferta(int idArma, const InventarioArmas& inventario) const
 {
     const bool permiteEspecial = inventario.puedeMejorarEspecial(idArma);
-    int maximoSorteo = LIMITE_EPICA - 1;
+    int rangoSorteo = LIMITE_EPICA;
     if (permiteEspecial)
     {
-        maximoSorteo = 99;
+        rangoSorteo = 100;
     }
-    std::uniform_int_distribution<int> sortearRareza(0, maximoSorteo);
-    const int sorteo = sortearRareza(generador);
+
+    const int sorteo = rand() % rangoSorteo;
     RarezaMejora rareza = RarezaMejora::Legendaria;
     if (sorteo < LIMITE_COMUN)
     {
@@ -123,40 +126,44 @@ OfertaArma EstacionMejoras::generarOferta(int idArma, const InventarioArmas& inv
     {
         rareza = RarezaMejora::Epica;
     }
+
     bool especial = false;
     if (permiteEspecial)
     {
-        std::uniform_int_distribution<int> sortearEspecial(0, 99);
         if (rareza == RarezaMejora::Rara)
         {
-            especial = sortearEspecial(generador) < 15;
+            especial = (rand() % 100) < 15;
         }
         else if (rareza == RarezaMejora::Epica)
         {
-            especial = sortearEspecial(generador) < 50;
+            especial = (rand() % 100) < 50;
         }
         else
         {
-            especial = rareza == RarezaMejora::Legendaria;
+            especial = (rareza == RarezaMejora::Legendaria);
         }
     }
-    return {idArma, rareza, especial};
+
+    return OfertaArma(idArma, rareza, especial);
 }
 
-void EstacionMejoras::abrirMenu(const InventarioArmas& inventario, std::mt19937& generador)
+void EstacionMejoras::abrirMenu(const InventarioArmas& inventario)
 {
     if (_menuAbierto)
     {
         return;
     }
-    const double coordenadaX = std::floor(_posicion.obtenerX() / TAMANIO_ZONA_ESTACION);
-    const double coordenadaY = std::floor(_posicion.obtenerY() / TAMANIO_ZONA_ESTACION);
-    if (coordenadaX < INT_MIN || coordenadaX > INT_MAX || coordenadaY < INT_MIN || coordenadaY > INT_MAX)
+
+    const double coordenadaX = floor(_posicion.obtenerX() / TAMANIO_ZONA_ESTACION);
+    const double coordenadaY = floor(_posicion.obtenerY() / TAMANIO_ZONA_ESTACION);
+    if (coordenadaX < INT_MIN || coordenadaX > INT_MAX ||
+        coordenadaY < INT_MIN || coordenadaY > INT_MAX)
     {
         return;
     }
+
     std::vector<int> candidatos;
-    for (int idArma = 1; idArma <= CANTIDAD_ARMAS_INVENTARIO; ++idArma)
+    for (int idArma = 1; idArma <= CANTIDAD_ARMAS_INVENTARIO; idArma++)
     {
         if (inventario.puedeRecibirArma(idArma))
         {
@@ -167,19 +174,25 @@ void EstacionMejoras::abrirMenu(const InventarioArmas& inventario, std::mt19937&
     {
         return;
     }
-    const int zonaX = coordenadaX;
-    const int zonaY = coordenadaY;
-    std::size_t indiceZona = 0;
+
+    const int zonaX = static_cast<int>(coordenadaX);
+    const int zonaY = static_cast<int>(coordenadaY);
+    int indiceZona = 0;
+    const int cantidadZonas = static_cast<int>(_ofertasGuardadas.size());
+
     // Se conserva el orden por X e Y que tenia el guardado anterior.
-    while (indiceZona < _ofertasGuardadas.size() && _ofertasGuardadas[indiceZona].estaAntesDe(zonaX, zonaY))
+    while (indiceZona < cantidadZonas &&
+           _ofertasGuardadas[indiceZona].estaAntesDe(zonaX, zonaY))
     {
-        ++indiceZona;
+        indiceZona++;
     }
-    if (indiceZona == _ofertasGuardadas.size() || !_ofertasGuardadas[indiceZona].correspondeA(zonaX, zonaY))
+
+    if (indiceZona == cantidadZonas ||
+        !_ofertasGuardadas[indiceZona].correspondeA(zonaX, zonaY))
     {
-        const OfertasZonaEstacion nuevaZona(zonaX, zonaY);
+        OfertasZonaEstacion nuevaZona(zonaX, zonaY);
         _ofertasGuardadas.push_back(nuevaZona);
-        for (std::size_t i = _ofertasGuardadas.size() - 1; i > indiceZona; --i)
+        for (int i = static_cast<int>(_ofertasGuardadas.size()) - 1; i > indiceZona; i--)
         {
             _ofertasGuardadas[i] = _ofertasGuardadas[i - 1];
         }
@@ -188,17 +201,25 @@ void EstacionMejoras::abrirMenu(const InventarioArmas& inventario, std::mt19937&
 
     OfertasZonaEstacion& zona = _ofertasGuardadas[indiceZona];
     bool candidatosMezclados = false;
-    for (std::size_t indice = 0; indice < _ofertas.size(); ++indice)
+    const int cantidadCandidatos = static_cast<int>(candidatos.size());
+
+    for (int indice = 0; indice < CANTIDAD_OFERTAS_ESTACION; indice++)
     {
         OfertaArma oferta = zona.obtenerOferta(indice);
         if (!inventario.puedeAplicarOferta(oferta))
         {
             if (!candidatosMezclados)
             {
-                std::shuffle(candidatos.begin(), candidatos.end(), generador);
+                for (int i = cantidadCandidatos - 1; i > 0; i--)
+                {
+                    int j = rand() % (i + 1);
+                    int auxiliar = candidatos[i];
+                    candidatos[i] = candidatos[j];
+                    candidatos[j] = auxiliar;
+                }
                 candidatosMezclados = true;
             }
-            oferta = generarOferta(candidatos[indice % candidatos.size()], inventario, generador);
+            oferta = generarOferta(candidatos[indice % cantidadCandidatos], inventario);
             zona.establecerOferta(indice, oferta);
         }
         _ofertas[indice] = oferta;
@@ -211,14 +232,15 @@ void EstacionMejoras::cancelarCompra()
     _menuAbierto = false;
 }
 
-bool EstacionMejoras::confirmarEleccion(std::size_t indice, InventarioArmas& inventario,
-                                      bool confirmarReemplazo)
+bool EstacionMejoras::confirmarEleccion(int indice, InventarioArmas& inventario,
+                                        bool confirmarReemplazo)
 {
-    if (!_menuAbierto || indice >= _ofertas.size() ||
+    if (!_menuAbierto || indice < 0 || indice >= CANTIDAD_OFERTAS_ESTACION ||
         !inventario.aplicarOferta(_ofertas[indice], confirmarReemplazo))
     {
         return false;
     }
+
     const double siguienteCosto = (_costo * 8.0 + 4.0) / 5.0;
     if (siguienteCosto >= INT_MAX)
     {
@@ -226,70 +248,71 @@ bool EstacionMejoras::confirmarEleccion(std::size_t indice, InventarioArmas& inv
     }
     else
     {
-        _costo = siguienteCosto;
+        _costo = static_cast<int>(siguienteCosto);
     }
+
     _menuAbierto = false;
     return true;
 }
 
-OfertaArma EstacionMejoras::obtenerOferta(std::size_t indice) const
+OfertaArma EstacionMejoras::obtenerOferta(int indice) const
 {
-    if (indice >= _ofertas.size())
+    if (indice < 0 || indice >= CANTIDAD_OFERTAS_ESTACION)
     {
         return OfertaArma();
     }
     return _ofertas[indice];
 }
 
-bool EstacionMejoras::agregarTexto(char* texto, std::size_t capacidad, std::size_t& longitud,
-                                 const char* fragmento) const
+bool EstacionMejoras::agregarTexto(char* texto, int capacidad, int& longitud,
+                                   const char* fragmento) const
 {
-    for (std::size_t i = 0; fragmento[i] != '\0'; ++i)
+    if (fragmento == NULL)
     {
-        if (longitud == capacidad - 1)
+        return false;
+    }
+
+    for (int i = 0; fragmento[i] != '\0'; i++)
+    {
+        if (longitud >= capacidad - 1)
         {
             texto[0] = '\0';
             return false;
         }
         texto[longitud] = fragmento[i];
-        ++longitud;
+        longitud++;
     }
     texto[longitud] = '\0';
     return true;
 }
 
-bool EstacionMejoras::agregarPorcentaje(char* texto, std::size_t capacidad, std::size_t& longitud,
-                                       int porcentaje, const char* detalle) const
+bool EstacionMejoras::agregarPorcentaje(char* texto, int capacidad, int& longitud,
+                                        int porcentaje, const char* detalle) const
 {
-    char digitos[sizeof(int) * CHAR_BIT + 1] = {};
-    std::size_t inicio = sizeof(digitos) - 1;
-    // El resto de dividir por diez da el ultimo digito. Se escribe de derecha a izquierda.
-    do
-    {
-        --inicio;
-        digitos[inicio] = '0' + porcentaje % 10;
-        porcentaje /= 10;
-    } while (porcentaje > 0);
+    char digitos[32];
+    snprintf(digitos, sizeof(digitos), "%d", porcentaje);
 
     return agregarTexto(texto, capacidad, longitud, " | +") &&
-        agregarTexto(texto, capacidad, longitud, digitos + inicio) &&
-        agregarTexto(texto, capacidad, longitud, detalle);
+           agregarTexto(texto, capacidad, longitud, digitos) &&
+           agregarTexto(texto, capacidad, longitud, detalle);
 }
 
-bool EstacionMejoras::describirOpcion(std::size_t indice, const char* nombreArma,
-                                     char* texto, std::size_t capacidad) const
+bool EstacionMejoras::describirOpcion(int indice, const char* nombreArma,
+                                      char* texto, int capacidad) const
 {
-    if (texto == nullptr || capacidad == 0)
+    if (texto == NULL || capacidad <= 0)
     {
         return false;
     }
     texto[0] = '\0';
+
     const OfertaArma oferta = obtenerOferta(indice);
-    if (!oferta.esValida() || nombreArma == nullptr)
+    if (!oferta.esValida() || nombreArma == NULL)
     {
         return false;
     }
-    std::size_t longitud = 0;
+
+    int longitud = 0;
     if (!agregarTexto(texto, capacidad, longitud, nombreArma) ||
         !agregarTexto(texto, capacidad, longitud, " - ") ||
         !agregarTexto(texto, capacidad, longitud, oferta.obtenerNombreRareza()) ||
@@ -303,6 +326,7 @@ bool EstacionMejoras::describirOpcion(std::size_t indice, const char* nombreArma
     {
         return false;
     }
+
     const char* beneficioEspecial = "";
     if (oferta.esEspecial())
     {
@@ -320,39 +344,4 @@ bool EstacionMejoras::describirOpcion(std::size_t indice, const char* nombreArma
         }
     }
     return agregarTexto(texto, capacidad, longitud, beneficioEspecial);
-}
-
-bool EstacionMejoras::transferirDatos(ArchivoPartidaEnCurso& archivo)
-{
-    // El formato siempre guarda tres ofertas por estacion y por zona.
-    return archivo(_posicion, _costo, _menuAbierto, _ofertas[0], _ofertas[1], _ofertas[2]) &&
-        _costo > 0 && archivo.lista(_ofertasGuardadas, MAXIMO_ZONAS_ESTACION);
-}
-
-bool EstacionMejoras::transferirEstado(ArchivoPartidaEnCurso& archivo)
-{
-    if (!archivo.leyendo())
-    {
-        return transferirDatos(archivo);
-    }
-
-    EstacionMejoras cargada;
-    if (!cargada.transferirDatos(archivo))
-    {
-        return false;
-    }
-    for (std::size_t i = 1; i < cargada._ofertasGuardadas.size(); ++i)
-    {
-        if (!cargada._ofertasGuardadas[i - 1].estaAntesDe(cargada._ofertasGuardadas[i]))
-        {
-            return false;
-        }
-    }
-
-    _posicion = cargada._posicion;
-    _costo = cargada._costo;
-    _menuAbierto = cargada._menuAbierto;
-    _ofertas.swap(cargada._ofertas);
-    _ofertasGuardadas.swap(cargada._ofertasGuardadas);
-    return true;
 }

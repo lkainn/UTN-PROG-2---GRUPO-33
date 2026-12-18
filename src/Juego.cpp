@@ -4,24 +4,16 @@
 #include "ArchivoJugadores.h"
 #include "ArchivoMejoras.h"
 #include "ArchivoPartidas.h"
-#include "ArchivoPartidaEnCurso.h"
 
 #include <algorithm>
 #include <array>
 #include <cfloat>
 #include <climits>
 #include <cmath>
-#include <cstdint>
 #include <cstdio>
 #include <cstring>
-#include <filesystem>
-#include <memory>
-#include <process.h>
 #include <string>
 
-const char ARCHIVO_PARTIDA_EN_CURSO[] = "datos/PartidaEnCurso.dat";
-const std::uint32_t FIRMA_PARTIDA = 0x54504953u;
-const std::uint32_t VERSION_PARTIDA = 1;
 const float VELOCIDAD_PROYECTIL = 800.0f;
 const float ANCHO_PROYECTIL_PISTOLA = 28.0f;
 const float ALTO_PROYECTIL_PISTOLA = 14.0f;
@@ -70,9 +62,7 @@ static sf::Color obtenerColorEnemigo(int idEnemigo)
     }
 }
 
-static void configurarFiguraEnemigo(sf::RectangleShape& figura,
-                                    const Enemigo& enemigo,
-                                    int idEnemigo)
+static void configurarFiguraEnemigo(sf::RectangleShape& figura, const Enemigo& enemigo, int idEnemigo)
 {
     const FormaColision forma = enemigo.obtenerFormaColision();
     figura.setSize(sf::Vector2f(forma.obtenerAncho(), forma.obtenerAlto()));
@@ -80,9 +70,7 @@ static void configurarFiguraEnemigo(sf::RectangleShape& figura,
     figura.setFillColor(obtenerColorEnemigo(idEnemigo));
 }
 
-static void dibujarUnEnemigo(sf::RenderWindow& ventana,
-                             AspectoEnemigos& aspectoEnemigos,
-                             const Enemigo& enemigo)
+static void dibujarUnEnemigo(sf::RenderWindow& ventana, AspectoEnemigos& aspectoEnemigos, const Enemigo& enemigo)
 {
     if (!aspectoEnemigos.dibujar(ventana, enemigo))
     {
@@ -95,10 +83,9 @@ static void dibujarUnEnemigo(sf::RenderWindow& ventana,
 static Arma crearArma(const RegistroArma& registro, int cantidadProyectiles = 1,
                       float dispersion = 0.0f, int maximoImpactos = 1)
 {
-    return Arma(registro.obtenerIdArma(), registro.obtenerNombre(),
-                registro.obtenerDano(), registro.obtenerVelocidadAtaque(),
-                registro.obtenerAlcance(), registro.obtenerNivelMaximo(),
-                cantidadProyectiles, dispersion, maximoImpactos);
+    return Arma(registro.obtenerIdArma(), registro.obtenerNombre(), registro.obtenerDano(),
+                registro.obtenerVelocidadAtaque(), registro.obtenerAlcance(),
+                registro.obtenerNivelMaximo(), cantidadProyectiles, dispersion, maximoImpactos);
 }
 
 static bool cargarFuenteDanio(sf::Font& fuente)
@@ -155,17 +142,6 @@ Juego::Juego()
     ventana.setKeyRepeatEnabled(false);
 
     reiniciarPrueba();
-
-    FILE* archivoPartida = std::fopen(ARCHIVO_PARTIDA_EN_CURSO, "rb");
-    if (archivoPartida != NULL)
-    {
-        std::fclose(archivoPartida);
-        _continuacionDisponible = true;
-    }
-    else
-    {
-        _continuacionDisponible = false;
-    }
 }
 
 bool Juego::ejecutar()
@@ -815,8 +791,7 @@ void Juego::dibujarRecursos()
     {
         sf::RectangleShape figura(sf::Vector2f(TAMANIO_RECURSO, TAMANIO_RECURSO));
         figura.setOrigin(sf::Vector2f(TAMANIO_RECURSO / 2.0f, TAMANIO_RECURSO / 2.0f));
-        figura.setPosition(sf::Vector2f(recursosSuelo[i].posicion.obtenerX(),
-                                        recursosSuelo[i].posicion.obtenerY()));
+        figura.setPosition(sf::Vector2f(recursosSuelo[i].posicion.obtenerX(), recursosSuelo[i].posicion.obtenerY()));
         if (recursosSuelo[i].tipo == TipoRecurso::Experiencia)
         {
             figura.setFillColor(sf::Color(70, 220, 255));
@@ -1475,7 +1450,8 @@ const char* Juego::obtenerNombreArma(int idArma)
     return idArma == 0 ? "Vacio" : obtenerArmaPorId(idArma).obtenerNombre();
 }
 
-void Juego::reiniciarPrueba() {
+void Juego::reiniciarPrueba()
+{
     cancelarCompraEstacion();
     jugador.reiniciar();
     _aspectoJugador.reiniciar(jugador.getPosicion());
@@ -1523,7 +1499,7 @@ void Juego::intentarComprarMejora()
     if (_estacionMejoras.puedeComprar(jugador.getPosicion(), jugador.getChatarra()) &&
         jugador.gastarChatarra(_estacionMejoras.obtenerCosto()))
     {
-        _estacionMejoras.abrirMenu(_inventarioArmas, _generador);
+        _estacionMejoras.abrirMenu(_inventarioArmas);
         if (!_estacionMejoras.menuAbierto())
         {
             jugador.ganarChatarra(_estacionMejoras.obtenerCosto());
@@ -1641,7 +1617,7 @@ void Juego::dibujarMinimapa()
         }
     }
     _minimapa.dibujar(ventana, jugador.getPosicion(),
-                     _gestorOleadas.obtenerEnemigos(), cofres, estaciones);
+                      _gestorOleadas.obtenerEnemigos(), cofres, estaciones);
 }
 
 void Juego::dibujarMenuEstacion()
@@ -1657,7 +1633,7 @@ void Juego::dibujarMenuEstacion()
     titulo.setPosition({300.0f, 220.0f});
     ventana.draw(titulo);
     sf::Text costo(fuenteDanio, "Pagado: " + std::to_string(_estacionMejoras.obtenerCosto()) +
-                    " de chatarra | Proxima compra: +60%", 22);
+                   " de chatarra | Proxima compra: +60%", 22);
     costo.setPosition({300.0f, 270.0f});
     ventana.draw(costo);
     const std::string slots = "Slot 1: " + std::string(obtenerNombreArma(_inventarioArmas.obtenerIdSlot(0))) +
@@ -1673,7 +1649,7 @@ void Juego::dibujarMenuEstacion()
         const BonificacionesArma bonos = _inventarioArmas.obtenerBonificaciones(1);
         const OfertaArma oferta = _estacionMejoras.obtenerOferta(_opcionReemplazo);
         _estacionMejoras.describirOpcion(_opcionReemplazo, obtenerNombreArma(oferta.obtenerIdArma()),
-                                        descripcion, sizeof(descripcion));
+                                         descripcion, sizeof(descripcion));
         sf::Text advertencia(fuenteDanio,
             std::string("REEMPLAZAR PISTOLA: ELECCION DEFINITIVA\n\n") + descripcion +
             "\n\nPerdes la pistola y sus mejoras: +" + std::to_string(bonos.obtenerPorcentajeDano()) +
@@ -1696,7 +1672,7 @@ void Juego::dibujarMenuEstacion()
         tarjeta.setOutlineColor(obtenerColorRareza(oferta.obtenerRareza()));
         ventana.draw(tarjeta);
         _estacionMejoras.describirOpcion(i, obtenerNombreArma(oferta.obtenerIdArma()),
-                                        descripcion, sizeof(descripcion));
+                                         descripcion, sizeof(descripcion));
         sf::Text texto(fuenteDanio, std::to_string(i + 1) + "   " + descripcion, 24);
         texto.setPosition({325.0f, 399.0f + i * 135.0f});
         texto.setFillColor(obtenerColorRareza(oferta.obtenerRareza()));
@@ -1850,17 +1826,7 @@ void Juego::procesarEntradaMenu(sf::Keyboard::Scancode tecla)
         }
         else if (_opcionMenu == 0)
         {
-            if (_continuacionDisponible)
-            {
-                if (!reanudarPartida())
-                {
-                    _mensajeMenu = "No se pudo cargar la partida guardada.";
-                }
-            }
-            else
-            {
-                _mensajeMenu = "No hay una partida guardada.";
-            }
+            iniciarNuevaPartida();
         }
         else if (_opcionMenu == 1)
         {
@@ -1916,7 +1882,7 @@ void Juego::dibujarMenuPrincipal()
                 const float alto = tamanio.y / 2.0f + (esPausa ? -100.0f : -170.0f) +
                     indice * (esPausa ? 110.0f : 80.0f);
                 const bool seleccionada = indice == _opcionMenu;
-                const bool disponible = esPausa || indice != 0 || _continuacionDisponible;
+                const bool disponible = true;
                 sf::RectangleShape boton({560.0f, altoBoton});
                 boton.setPosition({centroX - 280.0f, alto});
                 boton.setFillColor(seleccionada && disponible ? sf::Color(255, 190, 55) :
@@ -1944,9 +1910,7 @@ void Juego::dibujarMenuPrincipal()
         }
         else if (_estado == EstadoJuego::ConfirmarReinicio)
         {
-            texto.setString(_continuacionDisponible ?
-                "Se descartara la partida guardada y se reiniciara el perfil.\n\n"
-                "Enter: nueva partida | Escape: cancelar" :
+            texto.setString(
                 "Se borraran los niveles, la chatarra y las mejoras.\n\n"
                 "Enter: nueva partida | Escape: cancelar");
             texto.setCharacterSize(24);
@@ -2228,234 +2192,24 @@ bool Juego::reiniciarProgreso()
     return true;
 }
 
-struct Juego::EstadoGuardado
-{
-    explicit EstadoGuardado(const Juego& juego)
-        : jugador(juego.jugador), oleadas(juego._gestorOleadas), partida(juego._partida),
-          inventario(juego._inventarioArmas), encuentros(juego._encuentros),
-          estacion(juego._estacionMejoras), generador(juego._generador),
-          proyectiles(juego._proyectiles), recursos(juego.recursosSuelo),
-          armas{{juego.armaPrueba, juego._metralletaPrueba, juego._escopetaPrueba,
-                 juego._canonEnergiaPrueba}},
-          angulos(juego._angulosArmas), reflejadas(juego._armasReflejadas),
-          armaSeleccionada(juego._armaSeleccionada), cartas(juego._cartasDisponibles),
-          eligiendoCarta(juego._estado == EstadoJuego::SubiendoNivel),
-          guardada(juego._partidaGuardada), infinito(juego._modoInfinito),
-          eliminados(juego._eliminadosRegistrados), costoCofre(juego._costoCofre),
-          opcionReemplazo(static_cast<std::uint32_t>(juego._opcionReemplazo)),
-          tiempoDano(juego.tiempoRestanteDanoContacto)
-    {
-    }
-
-    Jugador jugador;
-    GestorOleadas oleadas;
-    Partida partida;
-    InventarioArmas inventario;
-    EncuentroAleatorio encuentros;
-    EstacionMejoras estacion;
-    std::mt19937 generador;
-    std::vector<Proyectil> proyectiles;
-    std::vector<RecursoSuelo> recursos;
-    std::array<Arma, 4> armas;
-    std::array<float, 2> angulos;
-    std::array<bool, 2> reflejadas;
-    TipoArmaPrueba armaSeleccionada;
-    std::array<bool, 3> cartas;
-    bool eligiendoCarta;
-    bool guardada;
-    bool infinito;
-    int eliminados;
-    int costoCofre;
-    std::uint32_t opcionReemplazo;
-    float tiempoDano;
-
-    ObjetoEncuentro* buscarEstacionSeleccionada()
-    {
-        if (!estacion.menuAbierto())
-        {
-            return nullptr;
-        }
-        const Posicion posicion = estacion.obtenerPosicion();
-        ObjetoEncuentro* objeto = encuentros.buscarCercano(posicion, TipoEncuentro::Estacion);
-        if (objeto != nullptr && objeto->posicion.obtenerX() == posicion.obtenerX() && objeto->posicion.obtenerY() == posicion.obtenerY())
-        {
-            return objeto;
-        }
-        return nullptr;
-    }
-
-    bool transferirEstado(ArchivoPartidaEnCurso& archivo)
-    {
-        std::uint32_t firma = FIRMA_PARTIDA;
-        std::uint32_t version = VERSION_PARTIDA;
-        if (!archivo(firma, version) || firma != FIRMA_PARTIDA || version != VERSION_PARTIDA ||
-            !archivo(jugador, oleadas, partida, inventario, encuentros, estacion, generador,
-                     armas, angulos, reflejadas, armaSeleccionada, cartas, eligiendoCarta,
-                     guardada, infinito, eliminados, costoCofre, opcionReemplazo, tiempoDano) ||
-            !archivo.lista(proyectiles, 20000, []
-            {
-                return Proyectil({0, 0}, 0, 0, 1, 1, 0);
-            }) ||
-            !archivo.lista(recursos, 100000) || !archivo.finalizar())
-        {
-            return false;
-        }
-        const int indiceArma = static_cast<int>(armaSeleccionada);
-        const bool algunaCarta = std::any_of(cartas.begin(), cartas.end(), [](bool carta) { return carta; });
-        return indiceArma >= 0 && indiceArma < static_cast<int>(armas.size()) &&
-            infinito == partida.fueVictoria() && (!guardada || infinito) &&
-            eliminados >= 0 && costoCofre > 0 && opcionReemplazo <= 3 && tiempoDano >= 0.0f &&
-            (!eligiendoCarta || (jugador.requiereElegirMejora() && algunaCarta)) &&
-            (estacion.menuAbierto() ? buscarEstacionSeleccionada() != nullptr : opcionReemplazo == 3);
-    }
-};
-
-bool Juego::RecursoSuelo::transferirEstado(ArchivoPartidaEnCurso& archivo)
-{
-    return archivo(tipo, cantidad, posicion) && cantidad > 0 &&
-        (tipo == TipoRecurso::Experiencia || tipo == TipoRecurso::Chatarra);
-}
-
-bool Juego::guardarPartida()
-{
-    const std::string ruta = ARCHIVO_PARTIDA_EN_CURSO;
-    const std::string temporal = ruta + "." + std::to_string(_getpid()) + ".tmp";
-    EstadoGuardado estado(*this);
-    std::unique_ptr<FILE, decltype(&fclose)> archivo(fopen(temporal.c_str(), "wb"), fclose);
-    if (!archivo)
-    {
-        return false;
-    }
-    ArchivoPartidaEnCurso binario(archivo.get(), false);
-    const bool escrito = estado.transferirEstado(binario);
-    const bool cerrado = fclose(archivo.release()) == 0;
-    std::error_code error;
-    if (escrito && cerrado)
-    {
-        std::filesystem::rename(temporal, ruta, error);
-        if (!error)
-        {
-            return true;
-        }
-    }
-    std::filesystem::remove(temporal, error);
-    return false;
-}
-
-bool Juego::reanudarPartida()
-{
-    const std::string ruta = ARCHIVO_PARTIDA_EN_CURSO;
-    std::unique_ptr<FILE, decltype(&fclose)> archivo(fopen(ruta.c_str(), "rb"), fclose);
-    if (!archivo)
-    {
-        return false;
-    }
-    EstadoGuardado estado(*this);
-    ArchivoPartidaEnCurso binario(archivo.get(), true);
-    const bool leido = estado.transferirEstado(binario);
-    const bool cerrado = fclose(archivo.release()) == 0;
-    if (!leido || !cerrado)
-    {
-        return false;
-    }
-    // Una partida reanudada queda en memoria hasta la siguiente salida.
-    // Asi un resultado registrado nunca se puede obtener otra vez del guardado anterior.
-    std::error_code error;
-    if (!std::filesystem::remove(ruta, error) || error)
-    {
-        return false;
-    }
-
-    jugador = std::move(estado.jugador);
-    _gestorOleadas = std::move(estado.oleadas);
-    _partida = estado.partida;
-    _inventarioArmas = estado.inventario;
-    _encuentros = std::move(estado.encuentros);
-    _estacionMejoras = std::move(estado.estacion);
-    _estacionSeleccionada = _estacionMejoras.menuAbierto() ?
-        _encuentros.buscarCercano(_estacionMejoras.obtenerPosicion(), TipoEncuentro::Estacion) : nullptr;
-    _generador = estado.generador;
-    _proyectiles = std::move(estado.proyectiles);
-    recursosSuelo = std::move(estado.recursos);
-    armaPrueba = estado.armas[0];
-    _metralletaPrueba = estado.armas[1];
-    _escopetaPrueba = estado.armas[2];
-    _canonEnergiaPrueba = estado.armas[3];
-    _angulosArmas = estado.angulos;
-    _armasReflejadas = estado.reflejadas;
-    _armaSeleccionada = estado.armaSeleccionada;
-    _cartasDisponibles = estado.cartas;
-    _partidaGuardada = estado.guardada;
-    _modoInfinito = estado.infinito;
-    _eliminadosRegistrados = estado.eliminados;
-    _costoCofre = estado.costoCofre;
-    _opcionReemplazo = estado.opcionReemplazo;
-    tiempoRestanteDanoContacto = estado.tiempoDano;
-    _estado = estado.eligiendoCarta ? EstadoJuego::SubiendoNivel : EstadoJuego::Jugando;
-    _continuacionDisponible = false;
-    _mensajeMenu.clear();
-    _opcionMenu = 0;
-    _errorGuardadoCarta = false;
-    _aspectoJugador.reiniciar(jugador.getPosicion());
-    _aspectoEnemigos.reiniciar();
-    _escenario.actualizar(jugador.getPosicion());
-    relojFotogramas.restart();
-    return true;
-}
-
 bool Juego::confirmarNuevaPartida()
 {
-    const std::string ruta = ARCHIVO_PARTIDA_EN_CURSO;
-    const std::string anterior = ruta + "." + std::to_string(_getpid()) + ".anterior";
-    std::error_code error;
-    const bool habiaGuardado = std::filesystem::exists(ruta, error);
-    if (error)
-    {
-        return false;
-    }
-    if (habiaGuardado)
-    {
-        std::filesystem::rename(ruta, anterior, error);
-        if (error)
-        {
-            return false;
-        }
-    }
     if (!reiniciarProgreso())
     {
-        if (habiaGuardado)
-        {
-            std::filesystem::rename(anterior, ruta, error);
-        }
         return false;
     }
-    if (habiaGuardado)
-    {
-        std::filesystem::remove(anterior, error);
-    }
-    _continuacionDisponible = false;
     _mensajeMenu.clear();
     return true;
 }
 
 void Juego::salirDelJuego()
 {
-    const bool partidaActiva = _estado == EstadoJuego::Jugando || _estado == EstadoJuego::Pausa ||
-        _estado == EstadoJuego::SubiendoNivel;
+    const bool partidaActiva = _estado == EstadoJuego::Jugando ||
+                               _estado == EstadoJuego::Pausa ||
+                               _estado == EstadoJuego::SubiendoNivel;
     if (partidaActiva && !jugador.estaVivo())
     {
         actualizarPartida(0.0f);
-    }
-    if (partidaActiva && jugador.estaVivo() && !guardarPartida())
-    {
-        ventana.setTitle("No se pudo guardar la partida. Volve a intentar.");
-        if (_estado == EstadoJuego::Jugando && !_estacionMejoras.menuAbierto())
-        {
-            manejarEscape();
-            _opcionMenu = 1;
-        }
-        _mensajeMenu = "No se pudo guardar. Volve a intentar.";
-        return;
     }
     ventana.close();
 }

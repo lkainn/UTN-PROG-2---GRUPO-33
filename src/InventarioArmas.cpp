@@ -1,7 +1,5 @@
 #include "InventarioArmas.h"
 
-#include "ArchivoPartidaEnCurso.h"
-
 #include <climits>
 
 OfertaArma::OfertaArma(int idArma, RarezaMejora rareza, bool especial)
@@ -97,26 +95,6 @@ int OfertaArma::obtenerPorcentajeCadencia() const
     return PORCENTAJES[obtenerIndiceRareza()];
 }
 
-bool OfertaArma::transferirEstado(ArchivoPartidaEnCurso& archivo)
-{
-    OfertaArma oferta = *this;
-    if (!archivo(oferta._idArma, oferta._rareza, oferta._especial))
-    {
-        return false;
-    }
-
-    const bool vacia = oferta._idArma == 0 && oferta._rareza == RarezaMejora::Comun && !oferta._especial;
-    if (!vacia && !oferta.esValida())
-    {
-        return false;
-    }
-    if (archivo.leyendo())
-    {
-        *this = oferta;
-    }
-    return true;
-}
-
 BonificacionesArma::BonificacionesArma()
 {
     _porcentajeDano = 0;
@@ -174,23 +152,6 @@ bool BonificacionesArma::aplicarOferta(const OfertaArma& oferta)
     if (oferta.esEspecial())
     {
         ++_especiales;
-    }
-    return true;
-}
-
-bool BonificacionesArma::transferirEstado(ArchivoPartidaEnCurso& archivo)
-{
-    BonificacionesArma bonos = *this;
-    if (!archivo(bonos._porcentajeDano, bonos._porcentajeCadencia, bonos._especiales) ||
-        bonos._porcentajeDano < 0 || bonos._porcentajeCadencia < 0 ||
-        bonos._especiales < 0 || bonos._especiales > 4)
-    {
-        return false;
-    }
-
-    if (archivo.leyendo())
-    {
-        *this = bonos;
     }
     return true;
 }
@@ -314,48 +275,4 @@ BonificacionesArma InventarioArmas::obtenerBonificaciones(int idArma) const
         return BonificacionesArma();
     }
     return _bonificaciones[idArma - 1];
-}
-
-bool InventarioArmas::transferirEstado(ArchivoPartidaEnCurso& archivo)
-{
-    int primero = _slots[0];
-    int segundo = _slots[1];
-    if (!archivo(primero, segundo))
-    {
-        return false;
-    }
-
-    BonificacionesArma bonificaciones[CANTIDAD_ARMAS_INVENTARIO];
-    for (int i = 0; i < CANTIDAD_ARMAS_INVENTARIO; ++i)
-    {
-        bonificaciones[i] = _bonificaciones[i];
-        if (!bonificaciones[i].transferirEstado(archivo))
-        {
-            return false;
-        }
-    }
-    if (primero < 1 || primero > CANTIDAD_ARMAS_INVENTARIO || !_disponibles[primero - 1] ||
-        segundo < 0 || segundo > CANTIDAD_ARMAS_INVENTARIO || segundo == 1 || primero == segundo)
-    {
-        return false;
-    }
-    if (segundo == 0 && primero != 1)
-    {
-        return false;
-    }
-    if (segundo != 0 && !_disponibles[segundo - 1])
-    {
-        return false;
-    }
-
-    if (archivo.leyendo())
-    {
-        _slots[0] = primero;
-        _slots[1] = segundo;
-        for (int i = 0; i < CANTIDAD_ARMAS_INVENTARIO; ++i)
-        {
-            _bonificaciones[i] = bonificaciones[i];
-        }
-    }
-    return true;
 }

@@ -1,8 +1,6 @@
 #ifndef ARMA_H
 #define ARMA_H
 
-class ArchivoPartidaEnCurso;
-
 #include "Proyectil.h"
 #include <vector>
 
@@ -24,8 +22,6 @@ private:
     int _maximoImpactos;
 
 public:
-    bool transferirEstado(ArchivoPartidaEnCurso& archivo);
-
     Arma(int id, const char* nombre, int dano, float velocidadAtaque,
          float alcance, int nivelMaximo, int cantidadProyectiles = 1,
          float dispersion = 0.0f, int maximoImpactos = 1);

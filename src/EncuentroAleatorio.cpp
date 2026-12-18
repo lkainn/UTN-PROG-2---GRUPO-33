@@ -1,5 +1,4 @@
 #include "EncuentroAleatorio.h"
-#include "ArchivoPartidaEnCurso.h"
 #include <cmath>
 #include <cstdlib>
 
@@ -105,43 +104,4 @@ ObjetoEncuentro* EncuentroAleatorio::buscarCercano(Posicion posicion, TipoEncuen
 
 const std::list<ZonaEncuentro>& EncuentroAleatorio::obtenerZonas() const {
     return _zonas;
-}
-
-bool ObjetoEncuentro::transferirEstado(ArchivoPartidaEnCurso& archivo) {
-    return archivo(tipo, posicion, usado, presente) &&
-           (tipo == TipoEncuentro::Estacion || tipo == TipoEncuentro::Cofre);
-}
-
-bool ZonaEncuentro::transferirEstado(ArchivoPartidaEnCurso& archivo) {
-    return archivo(x, y, objetos);
-}
-
-bool EncuentroAleatorio::transferirEstado(ArchivoPartidaEnCurso& archivo) {
-    int cantidad = static_cast<int>(_zonas.size());
-    if (!archivo.leyendo() && cantidad > 100000) {
-        return false;
-    }
-
-    if (!archivo(cantidad) || cantidad < 0 || cantidad > 100000) {
-        return false;
-    }
-
-    if (archivo.leyendo()) {
-        _zonas.clear();
-        for (int i = 0; i < cantidad; i++) {
-            ZonaEncuentro zona{};
-            if (!archivo(zona) || existeZona(zona.x, zona.y)) {
-                return false;
-            }
-            _zonas.push_back(zona);
-        }
-        return true;
-    }
-
-    for (ZonaEncuentro& zona : _zonas) {
-        if (!archivo(zona)) {
-            return false;
-        }
-    }
-    return true;
 }

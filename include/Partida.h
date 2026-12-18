@@ -1,8 +1,6 @@
 #ifndef PARTIDA_H
 #define PARTIDA_H
 
-class ArchivoPartidaEnCurso;
-
 // Estado y resultado de una partida.
 // Lleva los mismos datos que guarda cada registro en Partidas.dat.
 enum class ResultadoPartida
@@ -20,8 +18,6 @@ public:
     static const int PUNTOS_POR_VICTORIA;
 
     Partida(int idJugador);
-
-    bool transferirEstado(ArchivoPartidaEnCurso& archivo);
 
     // Avanza el reloj de la partida mientras sigue en curso.
     void actualizar(float dt);

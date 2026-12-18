@@ -1,5 +1,4 @@
 #include "GestorOleadas.h"
-#include "ArchivoPartidaEnCurso.h"
 
 #include <cmath>
 #include <cstdlib>
@@ -35,10 +34,6 @@ const float TOPE_VELOCIDAD_INFINITA = 0.75f;
 int escalarEstadistica(int base, float aumento) {
     float ajustada = base * (1.0f + aumento);
     return static_cast<int>(round(ajustada));
-}
-
-Enemigo crearEnemigoBase() {
-    return Enemigo(1, 0, 0, 1, 1, 0, 1, 0, "", 0, 0);
 }
 
 GestorOleadas::GestorOleadas() {
@@ -303,37 +298,4 @@ void GestorOleadas::quitarMuertos() {
     while (static_cast<int>(enemigos.size()) > cantidadVivos) {
         enemigos.pop_back();
     }
-}
-
-bool GestorOleadas::transferirEstado(ArchivoPartidaEnCurso& archivo) {
-    if (!archivo(tiempoPartida, tiempoAcumulado, totalEliminados,
-                 jefeGenerado, jefeDerrotado, idInstanciaJefe, siguienteIdInstancia) ||
-        !archivo.lista(enemigos, static_cast<unsigned int>(MAXIMO_VIVOS_FINAL + 1), crearEnemigoBase) ||
-        tiempoPartida < 0.0f || tiempoPartida >= 1.0e9f || tiempoAcumulado < 0.0f ||
-        totalEliminados < 0 || siguienteIdInstancia <= 0 ||
-        (jefeGenerado != (idInstanciaJefe != 0)) ||
-        (jefeDerrotado && !jefeGenerado)) {
-        return false;
-    }
-
-    bool tieneJefe = false;
-    int cantidad = static_cast<int>(enemigos.size());
-    for (int i = 0; i < cantidad; i++) {
-        const Enemigo& enemigo = enemigos[i];
-        if (enemigo.obtenerIdInstancia() <= 0 || enemigo.obtenerIdInstancia() >= siguienteIdInstancia) {
-            return false;
-        }
-        for (int j = 0; j < i; j++) {
-            if (enemigos[j].obtenerIdInstancia() == enemigo.obtenerIdInstancia()) {
-                return false;
-            }
-        }
-        if (enemigo.obtenerIdEnemigo() == 4) {
-            if (enemigo.obtenerIdInstancia() != idInstanciaJefe) {
-                return false;
-            }
-            tieneJefe = true;
-        }
-    }
-    return tieneJefe == (jefeGenerado && !jefeDerrotado);
 }

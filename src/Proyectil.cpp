@@ -1,7 +1,5 @@
 #include "Proyectil.h"
 
-#include "ArchivoPartidaEnCurso.h"
-
 #include <cfloat>
 #include <cmath>
 
@@ -17,23 +15,12 @@ bool ImpactoProyectil::coincideCon(int primeraParte, int segundaParte) const
     return _primeraParte == primeraParte && _segundaParte == segundaParte;
 }
 
-bool ImpactoProyectil::transferirEstado(ArchivoPartidaEnCurso& archivo)
-{
-    return archivo(_primeraParte, _segundaParte);
-}
-
 Proyectil::Proyectil(Posicion posicion, float velocidadX, float velocidadY,
-                     float ancho, float alto, int dano, int idArma,
-                     int maximoImpactos)
-    : _posicion(posicion),
-      _velocidadX(velocidadX),
-      _velocidadY(velocidadY),
-      _ancho(ancho),
-      _alto(alto),
-      _dano(dano),
-      _activo(false),
-      _idArma(idArma),
-      _impactosRestantes(maximoImpactos)
+                     float ancho, float alto, int dano,
+                     int idArma, int maximoImpactos)
+    : _posicion(posicion), _velocidadX(velocidadX), _velocidadY(velocidadY),
+      _ancho(ancho), _alto(alto), _dano(dano), _activo(false),
+      _idArma(idArma), _impactosRestantes(maximoImpactos)
 {
     if (!esFinito(_ancho) || _ancho <= 0.0f)
     {
@@ -129,7 +116,8 @@ void Proyectil::desviar(float angulo)
 
 bool Proyectil::registrarImpacto(int primeraParte, int segundaParte)
 {
-    if (!_activo || (primeraParte == 0 && segundaParte == 0) || yaImpacto(primeraParte, segundaParte) ||
+    if (!_activo || (primeraParte == 0 && segundaParte == 0) ||
+        yaImpacto(primeraParte, segundaParte) ||
         _enemigosImpactados.size() == MAXIMO_ENEMIGOS_IMPACTADOS)
     {
         return false;
@@ -265,28 +253,4 @@ bool Proyectil::estaActivo() const
 bool Proyectil::esFinito(float valor) const
 {
     return valor >= -FLT_MAX && valor <= FLT_MAX;
-}
-
-bool Proyectil::transferirEstado(ArchivoPartidaEnCurso& archivo)
-{
-    if (!archivo(_posicion, _velocidadX, _velocidadY, _ancho, _alto, _dano, _activo,
-                 _idArma, _impactosRestantes, _rebotesRestantes, _trayectoRebote,
-                 _alcanceLimitado, _distanciaRestante) ||
-        _ancho <= 0.0f || _alto <= 0.0f || _dano < 0 || _idArma < 0 || _idArma > 4 ||
-        _impactosRestantes < 0 || _impactosRestantes > 6 || _rebotesRestantes < 0 ||
-        _distanciaRestante < 0.0f)
-    {
-        return false;
-    }
-
-    if (sizeof(int) != 4 || !archivo.lista(_enemigosImpactados, MAXIMO_ENEMIGOS_IMPACTADOS))
-    {
-        return false;
-    }
-
-    if (!_alcanceLimitado)
-    {
-        _distanciaRestante = 0.0f;
-    }
-    return true;
 }

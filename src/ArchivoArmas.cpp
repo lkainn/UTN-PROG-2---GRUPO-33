@@ -1,29 +1,35 @@
 #include "ArchivoArmas.h"
-
-#include <cerrno>
 #include <cfloat>
 #include <cstdio>
 #include <cstring>
-#include <filesystem>
+#include <iostream>
 
-const char NOMBRE_ARCHIVO_ARMAS[] = "Armas.dat";
-const int CAPACIDAD_RUTA = 32768;
+const char RUTA_ARCHIVO_ARMAS[] = "datos/Armas.dat";
+const int CAPACIDAD_RUTA = 512;
 const int CANTIDAD_ARMAS = 4;
 const int TAMANIO_REGISTRO = 56;
 
 RegistroArma::RegistroArma(int idArma, const char* nombre, int dano,
                            float velocidadAtaque, float alcance,
                            int nivelMaximo, bool eliminado)
-    : _idArma(idArma), _nombre{}, _dano(dano), _velocidadAtaque(velocidadAtaque),
-      _alcance(alcance), _nivelMaximo(nivelMaximo), _eliminado(eliminado)
 {
-    if (nombre != nullptr)
+    _idArma = idArma;
+    for (int i = 0; i < TAMANIO_NOMBRE_ARCHIVO; i++)
     {
-        for (int i = 0; i < TAMANIO_NOMBRE_ARCHIVO - 1 && nombre[i] != '\0'; ++i)
+        _nombre[i] = '\0';
+    }
+    if (nombre != NULL)
+    {
+        for (int i = 0; i < TAMANIO_NOMBRE_ARCHIVO - 1 && nombre[i] != '\0'; i++)
         {
             _nombre[i] = nombre[i];
         }
     }
+    _dano = dano;
+    _velocidadAtaque = velocidadAtaque;
+    _alcance = alcance;
+    _nivelMaximo = nivelMaximo;
+    _eliminado = eliminado;
 }
 
 int RegistroArma::obtenerIdArma() const
@@ -82,34 +88,42 @@ bool RegistroArma::esValido() const
 
 bool ArchivoArmas::obtenerRuta(char* ruta, int capacidad) const
 {
-    const int cantidad = std::snprintf(ruta, capacidad, "datos/%s",
-                                      NOMBRE_ARCHIVO_ARMAS);
-    return cantidad >= 0 && cantidad < capacidad;
+    if (ruta == NULL || static_cast<int>(strlen(RUTA_ARCHIVO_ARMAS)) >= capacidad)
+    {
+        return false;
+    }
+    strcpy(ruta, RUTA_ARCHIVO_ARMAS);
+    return true;
 }
 
 bool ArchivoArmas::leerRegistro(FILE* archivo, RegistroArma& registro) const
 {
     int idArma = 0;
-    char nombre[TAMANIO_NOMBRE_ARCHIVO + 2]{};
+    char nombre[TAMANIO_NOMBRE_ARCHIVO + 2];
+    for (int i = 0; i < TAMANIO_NOMBRE_ARCHIVO + 2; i++)
+    {
+        nombre[i] = '\0';
+    }
     int dano = 0;
     float velocidadAtaque = 0.0f;
     float alcance = 0.0f;
     int nivelMaximo = 0;
-    char estado[4]{};
+    char estado[4] = {0, 0, 0, 0};
 
-    // El formato anterior incluye dos bytes despues del nombre y tres despues de la baja.
+    // El formato incluye dos bytes despues del nombre y tres despues de la baja.
     if (fread(&idArma, sizeof(idArma), 1, archivo) != 1 ||
         fread(nombre, sizeof(nombre), 1, archivo) != 1 ||
         fread(&dano, sizeof(dano), 1, archivo) != 1 ||
         fread(&velocidadAtaque, sizeof(velocidadAtaque), 1, archivo) != 1 ||
         fread(&alcance, sizeof(alcance), 1, archivo) != 1 ||
         fread(&nivelMaximo, sizeof(nivelMaximo), 1, archivo) != 1 ||
-        fread(estado, sizeof(estado), 1, archivo) != 1 || (estado[0] != 0 && estado[0] != 1))
+        fread(estado, sizeof(estado), 1, archivo) != 1 ||
+        (estado[0] != 0 && estado[0] != 1))
     {
         return false;
     }
 
-    for (int i = 1; i < TAMANIO_NOMBRE_ARCHIVO; ++i)
+    for (int i = 1; i < TAMANIO_NOMBRE_ARCHIVO; i++)
     {
         if (nombre[i] == '\0')
         {
@@ -124,13 +138,17 @@ bool ArchivoArmas::leerRegistro(FILE* archivo, RegistroArma& registro) const
 bool ArchivoArmas::escribirRegistro(FILE* archivo, const RegistroArma& registro) const
 {
     const int idArma = registro.obtenerIdArma();
-    char nombre[TAMANIO_NOMBRE_ARCHIVO + 2]{};
-    std::strcpy(nombre, registro.obtenerNombre());
+    char nombre[TAMANIO_NOMBRE_ARCHIVO + 2];
+    for (int i = 0; i < TAMANIO_NOMBRE_ARCHIVO + 2; i++)
+    {
+        nombre[i] = '\0';
+    }
+    strcpy(nombre, registro.obtenerNombre());
     const int dano = registro.obtenerDano();
     const float velocidadAtaque = registro.obtenerVelocidadAtaque();
     const float alcance = registro.obtenerAlcance();
     const int nivelMaximo = registro.obtenerNivelMaximo();
-    char estado[4]{};
+    char estado[4] = {0, 0, 0, 0};
     if (registro.estaEliminada())
     {
         estado[0] = 1;
@@ -146,9 +164,14 @@ bool ArchivoArmas::escribirRegistro(FILE* archivo, const RegistroArma& registro)
 }
 
 bool ArchivoArmas::ordenarCatalogo(const std::vector<RegistroArma>& registros,
-                                 std::vector<RegistroArma>& ordenados) const
+                                   std::vector<RegistroArma>& ordenados) const
 {
-    for (std::size_t i = 0; i < registros.size(); ++i)
+    if (static_cast<int>(registros.size()) != CANTIDAD_ARMAS)
+    {
+        return false;
+    }
+
+    for (int i = 0; i < static_cast<int>(registros.size()); i++)
     {
         const RegistroArma& registro = registros[i];
         const int idArma = registro.obtenerIdArma();
@@ -171,35 +194,30 @@ bool ArchivoArmas::leerCatalogo(std::vector<RegistroArma>& catalogo) const
 {
     if (sizeof(int) != 4 || sizeof(float) != 4)
     {
-        std::fprintf(stderr, "El formato de RegistroArma no coincide con Armas.dat\n");
+        std::cout << "El formato de RegistroArma no coincide con Armas.dat" << std::endl;
         return false;
     }
 
     char ruta[CAPACIDAD_RUTA];
     if (!obtenerRuta(ruta, CAPACIDAD_RUTA))
     {
-        std::fprintf(stderr, "Ruta invalida para Armas.dat\n");
+        std::cout << "Ruta invalida para Armas.dat" << std::endl;
         return false;
     }
 
     std::vector<RegistroArma> registros(CANTIDAD_ARMAS);
     FILE* archivo = fopen(ruta, "rb");
-    if (archivo == nullptr)
+    if (archivo == NULL)
     {
-        const char* motivo = "No se pudo abrir";
-        if (errno == ENOENT)
-        {
-            motivo = "Falta el catalogo obligatorio";
-        }
-        std::fprintf(stderr, "%s %s\n", motivo, ruta);
+        std::cout << "No se pudo abrir " << ruta << std::endl;
         return false;
     }
 
-    const long bytesEsperados = TAMANIO_REGISTRO * CANTIDAD_ARMAS;
+    const long bytesEsperados = static_cast<long>(TAMANIO_REGISTRO * CANTIDAD_ARMAS);
     bool leido = fseek(archivo, 0, SEEK_END) == 0 &&
-        ftell(archivo) == bytesEsperados &&
-        fseek(archivo, 0, SEEK_SET) == 0;
-    for (int i = 0; leido && i < CANTIDAD_ARMAS; ++i)
+                 ftell(archivo) == bytesEsperados &&
+                 fseek(archivo, 0, SEEK_SET) == 0;
+    for (int i = 0; leido && i < CANTIDAD_ARMAS; i++)
     {
         leido = leerRegistro(archivo, registros[i]);
     }
@@ -208,7 +226,7 @@ bool ArchivoArmas::leerCatalogo(std::vector<RegistroArma>& catalogo) const
     std::vector<RegistroArma> ordenados(CANTIDAD_ARMAS);
     if (!leido || !cerrado || !ordenarCatalogo(registros, ordenados))
     {
-        std::fprintf(stderr, "El catalogo %s esta danado o contiene datos invalidos\n", ruta);
+        std::cout << "El catalogo " << ruta << " esta danado o contiene datos invalidos" << std::endl;
         return false;
     }
 
@@ -219,7 +237,7 @@ bool ArchivoArmas::leerCatalogo(std::vector<RegistroArma>& catalogo) const
 bool ArchivoArmas::guardarCatalogo(const std::vector<RegistroArma>& catalogo) const
 {
     if (sizeof(int) != 4 || sizeof(float) != 4 ||
-        catalogo.size() != CANTIDAD_ARMAS)
+        static_cast<int>(catalogo.size()) != CANTIDAD_ARMAS)
     {
         return false;
     }
@@ -236,35 +254,18 @@ bool ArchivoArmas::guardarCatalogo(const std::vector<RegistroArma>& catalogo) co
         return false;
     }
 
-    char temporal[CAPACIDAD_RUTA];
-    const int cantidad = std::snprintf(temporal, CAPACIDAD_RUTA, "%s.%d.tmp", destino, _getpid());
-    if (cantidad < 0 || cantidad >= CAPACIDAD_RUTA)
-    {
-        return false;
-    }
-
-    FILE* archivo = fopen(temporal, "wb");
-    if (archivo == nullptr)
+    FILE* archivo = fopen(destino, "wb");
+    if (archivo == NULL)
     {
         return false;
     }
 
     bool escrito = true;
-    for (int i = 0; escrito && i < CANTIDAD_ARMAS; ++i)
+    for (int i = 0; escrito && i < CANTIDAD_ARMAS; i++)
     {
         escrito = escribirRegistro(archivo, ordenados[i]);
     }
     const bool cerrado = fclose(archivo) == 0;
-    std::error_code error;
-    if (escrito && cerrado)
-    {
-        std::filesystem::rename(temporal, destino, error);
-        if (!error)
-        {
-            return true;
-        }
-    }
 
-    std::remove(temporal);
-    return false;
+    return escrito && cerrado;
 }

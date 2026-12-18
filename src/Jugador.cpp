@@ -1,5 +1,4 @@
 #include "Jugador.h"
-#include "ArchivoPartidaEnCurso.h"
 #include "Configuracion.h"
 #include "ArchivoJugadores.h"
 #include "ArchivoMejoras.h"
@@ -499,23 +498,5 @@ bool Jugador::restablecerProgreso()
     _rebotes = 0;
     cargarEstado(100, 1, 0, 0);
     reiniciar();
-    return true;
-}
-
-bool Jugador::transferirEstado(ArchivoPartidaEnCurso& archivo)
-{
-    if (!archivo(_posicion, _velocidad, _vida, _vidaMaxima, _nivel, _experiencia,
-                 _experienciaSiguienteNivel, _chatarra, _vivo, _mejorasPendientes, _rebotes) ||
-        _velocidad <= 0.0f || _vida <= 0 || _vida > _vidaMaxima || _nivel < 1 ||
-        _experiencia < 0 || _experienciaSiguienteNivel <= 0 || _chatarra < 0 || !_vivo ||
-        _mejorasPendientes < 0 || _rebotes < 0)
-    {
-        return false;
-    }
-    if (archivo.leyendo())
-    {
-        setPosicion(_posicion);
-        _formaGrafica.setFillColor(sf::Color(50, 200, 50));
-    }
     return true;
 }

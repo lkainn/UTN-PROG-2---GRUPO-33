@@ -1,7 +1,5 @@
 #pragma once
 
-class ArchivoPartidaEnCurso;
-
 #include "Arma.h"
 #include "ArchivoArmas.h"
 #include "AspectoProyectiles.h"
@@ -26,7 +24,6 @@ class ArchivoPartidaEnCurso;
 #include <vector>
 #include <string>
 #include <random>
-#include <cstdint>
 
 class Juego {
 public:
@@ -48,11 +45,7 @@ private:
     };
     EstadoJuego _estado = EstadoJuego::Menu;
     int _opcionMenu = 0;
-    bool _continuacionDisponible = false;
     std::string _mensajeMenu;
-    struct EstadoGuardado;
-    bool guardarPartida();
-    bool reanudarPartida();
     bool confirmarNuevaPartida();
     void salirDelJuego();
     void manejarEscape();
@@ -89,7 +82,6 @@ private:
         TipoRecurso tipo;
         int cantidad;
         Posicion posicion;
-        bool transferirEstado(ArchivoPartidaEnCurso& archivo);
     };
 
     struct IndicadorRecurso {

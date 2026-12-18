@@ -1,5 +1,4 @@
 #include "Enemigo.h"
-#include "ArchivoPartidaEnCurso.h"
 #include <cstring>
 #include <cmath>
 
@@ -84,15 +83,4 @@ Recompensa Enemigo::obtenerRecompensa() const {
 
 bool Enemigo::estaVivo() const {
     return vida > 0;
-}
-
-bool Enemigo::transferirEstado(ArchivoPartidaEnCurso& archivo) {
-    return archivo(idInstancia, idEnemigo, x, y, ancho, alto, velocidad, vida,
-                   dano, experienciaOtorgada, chatarraOtorgada) &&
-           archivo.bytes(nombre, sizeof(nombre)) &&
-           nombre[sizeof(nombre) - 1] == '\0' &&
-           idInstancia > 0 && idEnemigo >= 1 && idEnemigo <= 4 &&
-           ancho > 0.0f && alto > 0.0f && velocidad >= 0.0f &&
-           vida >= 0 && dano >= 0 &&
-           experienciaOtorgada >= 0 && chatarraOtorgada >= 0;
 }
