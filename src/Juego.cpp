@@ -1368,11 +1368,15 @@ void Juego::dispararArma(std::size_t slot)
         return;
     }
 
-    const bool esMetralleta = arma.obtenerId() == 2;
-    float ancho = esMetralleta ? ANCHO_PROYECTIL_METRALLETA : ANCHO_PROYECTIL_PISTOLA;
-    float alto = esMetralleta ? ALTO_PROYECTIL_METRALLETA : ALTO_PROYECTIL_PISTOLA;
+    float ancho = ANCHO_PROYECTIL_PISTOLA;
+    float alto = ALTO_PROYECTIL_PISTOLA;
     float velocidad = VELOCIDAD_PROYECTIL;
-    if (arma.obtenerId() == 3)
+    if (arma.obtenerId() == 2)
+    {
+        ancho = ANCHO_PROYECTIL_METRALLETA;
+        alto = ALTO_PROYECTIL_METRALLETA;
+    }
+    else if (arma.obtenerId() == 3)
     {
         ancho = 8.0f;
         alto = 8.0f;
@@ -1387,7 +1391,16 @@ void Juego::dispararArma(std::size_t slot)
     const Posicion punta = _aspectoArmas.obtenerPuntaEnMano(obtenerAnclajeArma(slot),
         _angulosArmas[slot], arma.obtenerId(), _armasReflejadas[slot]);
     // La direccion sigue el eje del canon incluso si el objetivo esta pegado al jugador.
-    const float distanciaDisparo = std::min(arma.obtenerAlcance() * 0.9999f, std::max(1.0f, std::sqrt(distanciaMinima)));
+    float distanciaDisparo = std::sqrt(distanciaMinima);
+    const float limite = arma.obtenerAlcance() * 0.9999f;
+    if (distanciaDisparo < 1.0f)
+    {
+        distanciaDisparo = 1.0f;
+    }
+    if (distanciaDisparo > limite)
+    {
+        distanciaDisparo = limite;
+    }
     const Posicion destino{punta.obtenerX() + std::cos(_angulosArmas[slot]) * distanciaDisparo,
                            punta.obtenerY() + std::sin(_angulosArmas[slot]) * distanciaDisparo};
     const std::size_t cantidadAnterior = _proyectiles.size();
@@ -1408,7 +1421,9 @@ void Juego::actualizarArmas(float segundos)
 
 void Juego::seleccionarArmaPrueba(TipoArmaPrueba tipo)
 {
-    if (!_inventarioArmas.poseeArma(static_cast<int>(tipo) + 1))
+    // Los tipos empiezan en cero y los identificadores del catalogo en uno.
+    const int idArma = (int)tipo + 1;
+    if (!_inventarioArmas.poseeArma(idArma))
     {
         return;
     }
@@ -1420,26 +1435,26 @@ void Juego::seleccionarSlotArma(std::size_t slot)
     const int idArma = _inventarioArmas.obtenerIdSlot(slot);
     if (idArma != 0)
     {
-        seleccionarArmaPrueba(static_cast<TipoArmaPrueba>(idArma - 1));
+        seleccionarArmaPrueba((TipoArmaPrueba)(idArma - 1));
     }
 }
 
 Arma& Juego::obtenerArmaSeleccionada()
 {
-    return obtenerArmaPorId(static_cast<int>(_armaSeleccionada) + 1);
+    return obtenerArmaPorId((int)_armaSeleccionada + 1);
 }
 
 Arma& Juego::obtenerArmaPorId(int idArma)
 {
-    switch (static_cast<TipoArmaPrueba>(idArma - 1))
+    switch (idArma)
     {
-        case TipoArmaPrueba::Metralleta:
+        case 2:
             return _metralletaPrueba;
-        case TipoArmaPrueba::Escopeta:
+        case 3:
             return _escopetaPrueba;
-        case TipoArmaPrueba::CanonEnergia:
+        case 4:
             return _canonEnergiaPrueba;
-        case TipoArmaPrueba::Pistola:
+        case 1:
         default:
             return armaPrueba;
     }
@@ -1447,7 +1462,11 @@ Arma& Juego::obtenerArmaPorId(int idArma)
 
 const char* Juego::obtenerNombreArma(int idArma)
 {
-    return idArma == 0 ? "Vacio" : obtenerArmaPorId(idArma).obtenerNombre();
+    if (idArma == 0)
+    {
+        return "Vacio";
+    }
+    return obtenerArmaPorId(idArma).obtenerNombre();
 }
 
 void Juego::reiniciarPrueba()
@@ -1548,7 +1567,8 @@ void Juego::finalizarCompraEstacion(std::size_t indice, bool confirmarReemplazo)
         return;
     }
     aplicarBonificacionesArmas();
-    seleccionarArmaPrueba(static_cast<TipoArmaPrueba>(_estacionMejoras.obtenerOferta(indice).obtenerIdArma() - 1));
+    const int idArma = _estacionMejoras.obtenerOferta(indice).obtenerIdArma();
+    seleccionarArmaPrueba((TipoArmaPrueba)(idArma - 1));
     _estacionSeleccionada->usado = true;
     _estacionSeleccionada = nullptr;
     _opcionReemplazo = 3;
@@ -1570,6 +1590,43 @@ void Juego::cancelarCompraEstacion()
     relojFotogramas.restart();
 }
 
+// Agrega los digitos de un entero al final de un texto ya inicializado.
+void agregarNumeroPantalla(char texto[], int capacidad, int numero)
+{
+    char digitos[12];
+    int cantidad = 0;
+    int posicion = strlen(texto);
+    bool negativo = numero < 0;
+
+    do
+    {
+        int resto = numero % 10;
+        if (resto < 0)
+        {
+            resto = -resto;
+        }
+        digitos[cantidad] = '0' + resto;
+        cantidad++;
+        numero /= 10;
+    } while (numero != 0);
+
+    if (negativo)
+    {
+        digitos[cantidad] = '-';
+        cantidad++;
+    }
+    if (posicion + cantidad >= capacidad)
+    {
+        return;
+    }
+    for (int i = cantidad - 1; i >= 0; i--)
+    {
+        texto[posicion] = digitos[i];
+        posicion++;
+    }
+    texto[posicion] = '\0';
+}
+
 void Juego::dibujarEstacionMejoras(const ObjetoEncuentro& objeto)
 {
     const Posicion posicion = objeto.posicion;
@@ -1579,15 +1636,28 @@ void Juego::dibujarEstacionMejoras(const ObjetoEncuentro& objeto)
     _aspectoEncuentros.dibujar(ventana, objeto, cerca, puedeComprar);
     if (fuenteDanioDisponible)
     {
-        std::string etiqueta = objeto.usado ? "ESTACION APAGADA - USADA" :
-            "MEJORAS: " + std::to_string(_estacionMejoras.obtenerCosto()) + " CHATARRA";
-        if (cerca && !objeto.usado)
+        char etiqueta[80] = "ESTACION APAGADA - USADA";
+        if (!objeto.usado)
         {
-            etiqueta += puedeComprar ? " | F: comprar" : " | Falta chatarra";
+            strcpy(etiqueta, "MEJORAS: ");
+            agregarNumeroPantalla(etiqueta, sizeof(etiqueta), _estacionMejoras.obtenerCosto());
+            strcat(etiqueta, " CHATARRA");
+            if (puedeComprar)
+            {
+                strcat(etiqueta, " | F: comprar");
+            }
+            else if (cerca)
+            {
+                strcat(etiqueta, " | Falta chatarra");
+            }
         }
         sf::Text texto(fuenteDanio, etiqueta, 18);
         texto.setPosition({posicion.obtenerX() - 100.0f, posicion.obtenerY() + 45.0f});
-        texto.setFillColor(puedeComprar ? sf::Color(110, 255, 185) : sf::Color(255, 205, 125));
+        texto.setFillColor(sf::Color(255, 205, 125));
+        if (puedeComprar)
+        {
+            texto.setFillColor(sf::Color(110, 255, 185));
+        }
         texto.setOutlineThickness(1.0f);
         texto.setOutlineColor(sf::Color::Black);
         ventana.draw(texto);
@@ -1600,8 +1670,9 @@ void Juego::dibujarMinimapa()
     std::vector<Posicion> estaciones;
     for (const ZonaEncuentro& zona : _encuentros.obtenerZonas())
     {
-        for (const ObjetoEncuentro& objeto : zona.objetos)
+        for (int i = 0; i < 3; i++)
         {
+            const ObjetoEncuentro& objeto = zona.objetos[i];
             if (!objeto.presente || objeto.usado)
             {
                 continue;
@@ -1632,14 +1703,30 @@ void Juego::dibujarMenuEstacion()
     sf::Text titulo(fuenteDanio, "ESTACION DE ARMAS - ELEGI UNA OFERTA", 34);
     titulo.setPosition({300.0f, 220.0f});
     ventana.draw(titulo);
-    sf::Text costo(fuenteDanio, "Pagado: " + std::to_string(_estacionMejoras.obtenerCosto()) +
-                   " de chatarra | Proxima compra: +60%", 22);
+    char pago[80] = "Pagado: ";
+    agregarNumeroPantalla(pago, sizeof(pago), _estacionMejoras.obtenerCosto());
+    strcat(pago, " de chatarra | Proxima compra: +60%");
+    sf::Text costo(fuenteDanio, pago, 22);
     costo.setPosition({300.0f, 270.0f});
     ventana.draw(costo);
-    const std::string slots = "Slot 1: " + std::string(obtenerNombreArma(_inventarioArmas.obtenerIdSlot(0))) +
-        (_inventarioArmas.obtenerIdSlot(0) == 1 ? " (solo la pistola se puede reemplazar)" : " (fijo)") +
-        " | Slot 2: " + obtenerNombreArma(_inventarioArmas.obtenerIdSlot(1)) +
-        (_inventarioArmas.obtenerIdSlot(1) == 0 ? "" : " (fijo)");
+    const int primero = _inventarioArmas.obtenerIdSlot(0);
+    const int segundo = _inventarioArmas.obtenerIdSlot(1);
+    char slots[160] = "Slot 1: ";
+    strcat(slots, obtenerNombreArma(primero));
+    if (primero == 1)
+    {
+        strcat(slots, " (solo la pistola se puede reemplazar)");
+    }
+    else
+    {
+        strcat(slots, " (fijo)");
+    }
+    strcat(slots, " | Slot 2: ");
+    strcat(slots, obtenerNombreArma(segundo));
+    if (segundo != 0)
+    {
+        strcat(slots, " (fijo)");
+    }
     sf::Text inventario(fuenteDanio, slots, 22);
     inventario.setPosition({300.0f, 315.0f});
     ventana.draw(inventario);
@@ -1650,13 +1737,17 @@ void Juego::dibujarMenuEstacion()
         const OfertaArma oferta = _estacionMejoras.obtenerOferta(_opcionReemplazo);
         _estacionMejoras.describirOpcion(_opcionReemplazo, obtenerNombreArma(oferta.obtenerIdArma()),
                                          descripcion, sizeof(descripcion));
-        sf::Text advertencia(fuenteDanio,
-            std::string("REEMPLAZAR PISTOLA: ELECCION DEFINITIVA\n\n") + descripcion +
-            "\n\nPerdes la pistola y sus mejoras: +" + std::to_string(bonos.obtenerPorcentajeDano()) +
-            "% dano, +" + std::to_string(bonos.obtenerPorcentajeCadencia()) + "% cadencia, " +
-            std::to_string(bonos.obtenerEspeciales()) + " proyectiles extra.\n" +
-            "El slot 2 se conserva. Los dos slots quedan fijos.\n\n" +
-            "1: confirmar reemplazo | 2: volver a las mismas ofertas", 25);
+        char aviso[512] = "REEMPLAZAR PISTOLA: ELECCION DEFINITIVA\n\n";
+        strcat(aviso, descripcion);
+        strcat(aviso, "\n\nPerdes la pistola y sus mejoras: +");
+        agregarNumeroPantalla(aviso, sizeof(aviso), bonos.obtenerPorcentajeDano());
+        strcat(aviso, "% dano, +");
+        agregarNumeroPantalla(aviso, sizeof(aviso), bonos.obtenerPorcentajeCadencia());
+        strcat(aviso, "% cadencia, ");
+        agregarNumeroPantalla(aviso, sizeof(aviso), bonos.obtenerEspeciales());
+        strcat(aviso, " proyectiles extra.\nEl slot 2 se conserva. Los dos slots quedan fijos.\n\n");
+        strcat(aviso, "1: confirmar reemplazo | 2: volver a las mismas ofertas");
+        sf::Text advertencia(fuenteDanio, aviso, 25);
         advertencia.setPosition({300.0f, 405.0f});
         advertencia.setFillColor(sf::Color(255, 205, 125));
         ventana.draw(advertencia);
@@ -1673,13 +1764,22 @@ void Juego::dibujarMenuEstacion()
         ventana.draw(tarjeta);
         _estacionMejoras.describirOpcion(i, obtenerNombreArma(oferta.obtenerIdArma()),
                                          descripcion, sizeof(descripcion));
-        sf::Text texto(fuenteDanio, std::to_string(i + 1) + "   " + descripcion, 24);
+        char opcion[170] = "1   ";
+        opcion[0] = '1' + i;
+        strcat(opcion, descripcion);
+        sf::Text texto(fuenteDanio, opcion, 24);
         texto.setPosition({325.0f, 399.0f + i * 135.0f});
         texto.setFillColor(obtenerColorRareza(oferta.obtenerRareza()));
         ventana.draw(texto);
-        const char* destino = _inventarioArmas.poseeArma(oferta.obtenerIdArma()) ? "Mejora tu arma actual" :
-            (_inventarioArmas.reemplazaPistola(oferta.obtenerIdArma()) ?
-                "Reemplaza la pistola: requiere confirmacion y fija el slot 1" : "Adquiere el arma con estos beneficios y fija el slot 2");
+        const char* destino = "Adquiere el arma con estos beneficios y fija el slot 2";
+        if (_inventarioArmas.poseeArma(oferta.obtenerIdArma()))
+        {
+            destino = "Mejora tu arma actual";
+        }
+        else if (_inventarioArmas.reemplazaPistola(oferta.obtenerIdArma()))
+        {
+            destino = "Reemplaza la pistola: requiere confirmacion y fija el slot 1";
+        }
         sf::Text detalle(fuenteDanio, destino, 20);
         detalle.setPosition({325.0f, 445.0f + i * 135.0f});
         ventana.draw(detalle);
@@ -1789,7 +1889,11 @@ void Juego::procesarEntradaMenu(sf::Keyboard::Scancode tecla)
         }
         return;
     }
-    const int cantidadOpciones = _estado == EstadoJuego::Pausa ? 2 : 5;
+    int cantidadOpciones = 5;
+    if (_estado == EstadoJuego::Pausa)
+    {
+        cantidadOpciones = 2;
+    }
     if (tecla == sf::Keyboard::Scancode::Up)
     {
         _mensajeMenu.clear();
@@ -1863,7 +1967,11 @@ void Juego::dibujarMenuPrincipal()
     if (fuenteDanioDisponible)
     {
         const bool esPausa = _estado == EstadoJuego::Pausa;
-        sf::Text texto(fuenteDanio, esPausa ? U"PAUSA" : U"EL \u00DALTIMO RECOLECTOR", 56);
+        sf::Text texto(fuenteDanio, U"EL \u00DALTIMO RECOLECTOR", 56);
+        if (esPausa)
+        {
+            texto.setString("PAUSA");
+        }
         texto.setFillColor(sf::Color(255, 190, 55));
         const sf::FloatRect limites = texto.getLocalBounds();
         texto.setOrigin({limites.position.x + limites.size.x / 2.0f,
@@ -1872,35 +1980,37 @@ void Juego::dibujarMenuPrincipal()
         ventana.draw(texto);
         if (_estado == EstadoJuego::Menu || esPausa)
         {
-            const std::array<const char*, 5> OPCIONES = esPausa ?
-                std::array<const char*, 5>{{"CONTINUAR", "SALIR", "", "", ""}} :
-                std::array<const char*, 5>{{"CONTINUAR", "NUEVA PARTIDA", "CONTROLES", "RANKING", "SALIR"}};
-            const int cantidadOpciones = esPausa ? 2 : 5;
-            for (int indice = 0; indice < cantidadOpciones; ++indice)
+            const char* opciones[5] = {"CONTINUAR", "NUEVA PARTIDA", "CONTROLES", "RANKING", "SALIR"};
+            int cantidadOpciones = 5;
+            float altoBoton = 60.0f;
+            float inicio = tamanio.y / 2.0f - 170.0f;
+            float paso = 80.0f;
+            if (esPausa)
             {
-                const float altoBoton = esPausa ? 80.0f : 60.0f;
-                const float alto = tamanio.y / 2.0f + (esPausa ? -100.0f : -170.0f) +
-                    indice * (esPausa ? 110.0f : 80.0f);
-                const bool seleccionada = indice == _opcionMenu;
-                const bool disponible = true;
+                opciones[1] = "SALIR";
+                cantidadOpciones = 2;
+                altoBoton = 80.0f;
+                inicio = tamanio.y / 2.0f - 100.0f;
+                paso = 110.0f;
+            }
+            for (int indice = 0; indice < cantidadOpciones; indice++)
+            {
+                const float alto = inicio + indice * paso;
                 sf::RectangleShape boton({560.0f, altoBoton});
                 boton.setPosition({centroX - 280.0f, alto});
-                boton.setFillColor(seleccionada && disponible ? sf::Color(255, 190, 55) :
-                                                 sf::Color(40, 50, 61));
-                if (seleccionada && !disponible)
+                if (indice == _opcionMenu)
                 {
-                    boton.setOutlineThickness(2.0f);
-                    boton.setOutlineColor(sf::Color(150, 170, 183));
+                    boton.setFillColor(sf::Color(255, 190, 55));
+                    texto.setFillColor(sf::Color(18, 23, 29));
+                }
+                else
+                {
+                    boton.setFillColor(sf::Color(40, 50, 61));
+                    texto.setFillColor(sf::Color(220, 230, 235));
                 }
                 ventana.draw(boton);
-                texto.setString(OPCIONES[indice]);
+                texto.setString(opciones[indice]);
                 texto.setCharacterSize(32);
-                texto.setFillColor(seleccionada ? sf::Color(18, 23, 29) :
-                                                 sf::Color(220, 230, 235));
-                if (!disponible)
-                {
-                    texto.setFillColor(sf::Color(150, 170, 183));
-                }
                 const sf::FloatRect area = texto.getLocalBounds();
                 texto.setOrigin({area.position.x + area.size.x / 2.0f,
                                  area.position.y + area.size.y / 2.0f});
@@ -1914,14 +2024,14 @@ void Juego::dibujarMenuPrincipal()
                 "Se borraran los niveles, la chatarra y las mejoras.\n\n"
                 "Enter: nueva partida | Escape: cancelar");
             texto.setCharacterSize(24);
-            const auto area = texto.getLocalBounds();
+            const sf::FloatRect area = texto.getLocalBounds();
             texto.setOrigin({area.position.x + area.size.x / 2.0f, area.position.y});
             texto.setPosition({centroX, tamanio.y / 2.0f - 90.0f});
             ventana.draw(texto);
         }
         else
         {
-            const std::array<const char*, 7> CONTROLES{{
+            const char* CONTROLES[7] = {
                 "WASD: mover",
                 "Ataque automatico al enemigo cercano",
                 "F: interactuar con estaciones y contenedores",
@@ -1929,10 +2039,10 @@ void Juego::dibujarMenuPrincipal()
                 "Escape: cancelar compra o pausar",
                 "Prueba: R reinicia, K recibe dano, E da experiencia",
                 "Enter o Escape: volver"
-            }};
+            };
             texto.setCharacterSize(24);
             texto.setFillColor(sf::Color(220, 230, 235));
-            for (std::size_t indice = 0; indice < CONTROLES.size(); ++indice)
+            for (std::size_t indice = 0; indice < 7; ++indice)
             {
                 texto.setString(CONTROLES[indice]);
                 const sf::FloatRect area = texto.getLocalBounds();
@@ -1944,9 +2054,18 @@ void Juego::dibujarMenuPrincipal()
         }
         if (_estado == EstadoJuego::Menu || esPausa)
         {
-            texto.setString(!_mensajeMenu.empty() ? _mensajeMenu : esPausa ?
-                "Flechas: elegir | Enter: confirmar | Escape: continuar" :
-                "Flechas: elegir   |   Enter: confirmar");
+            if (!_mensajeMenu.empty())
+            {
+                texto.setString(_mensajeMenu);
+            }
+            else if (esPausa)
+            {
+                texto.setString("Flechas: elegir | Enter: confirmar | Escape: continuar");
+            }
+            else
+            {
+                texto.setString("Flechas: elegir   |   Enter: confirmar");
+            }
             texto.setCharacterSize(24);
             texto.setFillColor(sf::Color(150, 170, 183));
             const sf::FloatRect area = texto.getLocalBounds();
@@ -1966,18 +2085,22 @@ void Juego::prepararCartas()
     {
         return;
     }
-    _cartasDisponibles.fill(false);
-    ArchivoMejoras archivo;
-    for (const Mejora& mejora : archivo.leerCatalogo())
+    for (int i = 0; i < 3; i++)
     {
+        _cartasDisponibles[i] = false;
+    }
+    ArchivoMejoras archivo;
+    const std::vector<Mejora> catalogo = archivo.leerCatalogo();
+    for (std::size_t i = 0; i < catalogo.size(); i++)
+    {
+        const Mejora& mejora = catalogo[i];
         if (mejora.idMejora >= 1 && mejora.idMejora <= 3 &&
             mejora.nivelActual < mejora.nivelMaximo)
         {
             _cartasDisponibles[mejora.idMejora - 1] = true;
         }
     }
-    if (std::none_of(_cartasDisponibles.begin(), _cartasDisponibles.end(),
-        [](bool disponible) { return disponible; }))
+    if (!_cartasDisponibles[0] && !_cartasDisponibles[1] && !_cartasDisponibles[2])
     {
         while (jugador.requiereElegirMejora())
         {
@@ -1985,10 +2108,10 @@ void Juego::prepararCartas()
         }
         return;
     }
-    if (_cartasDisponibles[0] || _cartasDisponibles[1])
+    // Si rebote es la unica mejora disponible, se ofrece sin sorteo.
+    if (_cartasDisponibles[2] && (_cartasDisponibles[0] || _cartasDisponibles[1]))
     {
-        std::bernoulli_distribution sorteo(0.25);
-        _cartasDisponibles[2] = _cartasDisponibles[2] && sorteo(_generador);
+        _cartasDisponibles[2] = _generador() % 4 == 0;
     }
     _estado = EstadoJuego::SubiendoNivel;
 }
@@ -2004,21 +2127,32 @@ void Juego::dibujarCartas()
         return;
     }
     sf::Text titulo(fuenteDanio, "NUEVO NIVEL - ELEGI UNA MEJORA", 34);
-    const auto limites = titulo.getLocalBounds();
+    const sf::FloatRect limites = titulo.getLocalBounds();
     titulo.setPosition({(tamanio.x - limites.size.x) / 2.0f - limites.position.x, tamanio.y * 0.22f});
     ventana.draw(titulo);
 
-    const std::array<const char*, 3> TEXTOS{{
+    const char* TEXTOS[3] = {
         "1. VIDA MAXIMA\n+20 de vida",
         "2. VELOCIDAD\n+1 de velocidad",
         "3. REBOTE (RARA)\n+1 rebote por proyectil"
-    }};
-    const int cantidad = std::count(_cartasDisponibles.begin(), _cartasDisponibles.end(), true);
-    const float ancho = std::min(360.0f, tamanio.x * 0.26f);
+    };
+    int cantidad = 0;
+    for (int i = 0; i < 3; i++)
+    {
+        if (_cartasDisponibles[i])
+        {
+            cantidad++;
+        }
+    }
+    float ancho = tamanio.x * 0.26f;
+    if (ancho > 360.0f)
+    {
+        ancho = 360.0f;
+    }
     const float separacion = ancho * 0.12f;
     float x = (tamanio.x - cantidad * ancho - (cantidad - 1) * separacion) / 2.0f;
     const float y = tamanio.y * 0.39f;
-    for (std::size_t indice = 0; indice < TEXTOS.size(); ++indice)
+    for (std::size_t indice = 0; indice < 3; ++indice)
     {
         if (!_cartasDisponibles[indice])
         {
@@ -2026,18 +2160,30 @@ void Juego::dibujarCartas()
         }
         sf::RectangleShape carta({ancho, tamanio.y * 0.20f});
         carta.setPosition({x, y});
-        carta.setFillColor(indice == 2 ? sf::Color(55, 43, 26) : sf::Color(35, 52, 57));
         carta.setOutlineThickness(2.0f);
-        carta.setOutlineColor(indice == 2 ? sf::Color(255, 190, 55) : sf::Color(100, 120, 140));
+        if (indice == 2)
+        {
+            carta.setFillColor(sf::Color(55, 43, 26));
+            carta.setOutlineColor(sf::Color(255, 190, 55));
+        }
+        else
+        {
+            carta.setFillColor(sf::Color(35, 52, 57));
+            carta.setOutlineColor(sf::Color(100, 120, 140));
+        }
         ventana.draw(carta);
-        sf::Text texto(fuenteDanio, TEXTOS[indice], static_cast<unsigned int>(ancho * 0.065f));
+        int tamanioLetra = ancho * 0.065f;
+        sf::Text texto(fuenteDanio, TEXTOS[indice], tamanioLetra);
         texto.setPosition({x + ancho * 0.07f, y + tamanio.y * 0.055f});
         ventana.draw(texto);
         x += ancho + separacion;
     }
-    sf::Text ayuda(fuenteDanio, _errorGuardadoCarta ?
-        "No se pudo guardar. Volve a intentar o pulsa Escape." : "Escape: omitir mejora", 22);
-    const auto limitesAyuda = ayuda.getLocalBounds();
+    sf::Text ayuda(fuenteDanio, "Escape: omitir mejora", 22);
+    if (_errorGuardadoCarta)
+    {
+        ayuda.setString("No se pudo guardar. Volve a intentar o pulsa Escape.");
+    }
+    const sf::FloatRect limitesAyuda = ayuda.getLocalBounds();
     ayuda.setPosition({(tamanio.x - limitesAyuda.size.x) / 2.0f - limitesAyuda.position.x, tamanio.y * 0.68f});
     ventana.draw(ayuda);
 }
@@ -2048,7 +2194,13 @@ void Juego::cargarRanking()
     _ranking = archivo.leerTodas();
 
     const std::size_t MAXIMO = 8;
-    const std::size_t cantidad = std::min(_ranking.size(), MAXIMO);
+    std::size_t cantidad = _ranking.size();
+    if (cantidad > MAXIMO)
+    {
+        cantidad = MAXIMO;
+    }
+
+    // Cada pasada deja el mayor puntaje restante en el siguiente puesto.
 
     for (std::size_t i = 0; i < cantidad; ++i)
     {
@@ -2056,7 +2208,9 @@ void Juego::cargarRanking()
         {
             if (_ranking[j].obtenerPuntaje() > _ranking[i].obtenerPuntaje())
             {
-                std::swap(_ranking[i], _ranking[j]);
+                RegistroPartida auxiliar = _ranking[i];
+                _ranking[i] = _ranking[j];
+                _ranking[j] = auxiliar;
             }
         }
     }
@@ -2089,11 +2243,11 @@ void Juego::dibujarRanking()
         titulo.setPosition({centroX, centroY - 300.0f});
         ventana.draw(titulo);
 
-        const std::array<const char*, 5> COLUMNAS{{"PUESTO", "PUNTOS", "NIVEL", "TIEMPO", "RESULTADO"}};
-        const std::array<float, 5> POSICIONES{{-450.0f, -310.0f, -100.0f, 70.0f, 270.0f}};
+        const char* COLUMNAS[5] = {"PUESTO", "PUNTOS", "NIVEL", "TIEMPO", "RESULTADO"};
+        const float POSICIONES[5] = {-450.0f, -310.0f, -100.0f, 70.0f, 270.0f};
         sf::Text texto(fuenteDanio, "", 24);
         texto.setFillColor(sf::Color(150, 170, 183));
-        for (std::size_t columna = 0; columna < COLUMNAS.size(); ++columna)
+        for (std::size_t columna = 0; columna < 5; ++columna)
         {
             texto.setString(COLUMNAS[columna]);
             texto.setPosition({centroX + POSICIONES[columna], centroY - 200.0f});
@@ -2105,19 +2259,36 @@ void Juego::dibujarRanking()
             texto.setPosition({centroX - 450.0f, centroY - 120.0f});
             ventana.draw(texto);
         }
-        const std::size_t cantidad = std::min(_ranking.size(), std::size_t{8});
-        for (std::size_t indice = 0; indice < cantidad; ++indice)
+        for (std::size_t indice = 0; indice < _ranking.size(); indice++)
         {
             const RegistroPartida& partida = _ranking[indice];
             const int minutos = partida.obtenerDuracionSegundos() / 60;
             const int segundos = partida.obtenerDuracionSegundos() % 60;
-            const std::string tiempo = std::to_string(minutos) + ":" +
-                (segundos < 10 ? "0" : "") + std::to_string(segundos);
-            const std::array<std::string, 5> valores{{std::to_string(indice + 1),
-                std::to_string(partida.obtenerPuntaje()), std::to_string(partida.obtenerNivelAlcanzado()),
-                tiempo, partida.fueVictoria() ? "Victoria" : "Derrota"}};
-            texto.setFillColor(indice == 0 ? sf::Color(255, 190, 55) : sf::Color(220, 230, 235));
-            for (std::size_t columna = 0; columna < valores.size(); ++columna)
+            char valores[5][24] = {};
+            agregarNumeroPantalla(valores[0], sizeof(valores[0]), indice + 1);
+            agregarNumeroPantalla(valores[1], sizeof(valores[1]), partida.obtenerPuntaje());
+            agregarNumeroPantalla(valores[2], sizeof(valores[2]), partida.obtenerNivelAlcanzado());
+            agregarNumeroPantalla(valores[3], sizeof(valores[3]), minutos);
+            strcat(valores[3], ":");
+            if (segundos < 10)
+            {
+                strcat(valores[3], "0");
+            }
+            agregarNumeroPantalla(valores[3], sizeof(valores[3]), segundos);
+            if (partida.fueVictoria())
+            {
+                strcpy(valores[4], "Victoria");
+            }
+            else
+            {
+                strcpy(valores[4], "Derrota");
+            }
+            texto.setFillColor(sf::Color(220, 230, 235));
+            if (indice == 0)
+            {
+                texto.setFillColor(sf::Color(255, 190, 55));
+            }
+            for (int columna = 0; columna < 5; columna++)
             {
                 texto.setString(valores[columna]);
                 texto.setPosition({centroX + POSICIONES[columna], centroY - 140.0f + indice * 45.0f});
@@ -2152,15 +2323,16 @@ void Juego::iniciarNuevaPartida()
 
 bool Juego::comprarMejoraPermanente()
 {
-    constexpr int COSTO = 10;
+    const int COSTO = 10;
     if (!jugador.estaVivo() || jugador.getChatarra() < COSTO)
     {
         return false;
     }
     ArchivoMejoras archivo;
     std::vector<Mejora> catalogo = archivo.leerCatalogo();
-    for (Mejora& mejora : catalogo)
+    for (std::size_t i = 0; i < catalogo.size(); i++)
     {
+        Mejora& mejora = catalogo[i];
         if (mejora.idMejora != 1 || mejora.nivelActual >= mejora.nivelMaximo)
         {
             continue;
@@ -2232,8 +2404,16 @@ void Juego::continuarEnInfinito()
 sf::FloatRect Juego::areaBotonInfinito() const
 {
     const sf::Vector2f tamanio = ventana.getDefaultView().getSize();
-    const float ancho = std::min(540.0f, tamanio.x * 0.8f);
-    const float alto = std::min(66.0f, tamanio.y * 0.10f);
+    float ancho = tamanio.x * 0.8f;
+    float alto = tamanio.y * 0.10f;
+    if (ancho > 540.0f)
+    {
+        ancho = 540.0f;
+    }
+    if (alto > 66.0f)
+    {
+        alto = 66.0f;
+    }
     return {{(tamanio.x - ancho) / 2.0f, tamanio.y * 0.68f}, {ancho, alto}};
 }
 
@@ -2253,25 +2433,46 @@ void Juego::dibujarResultado()
     if (fuenteDanioDisponible)
     {
         const sf::Vector2f tamanio = ventana.getDefaultView().getSize();
-        const char* resultado = _modoInfinito ? "FIN DEL MODO INFINITO" :
-            (_partida.fueVictoria() ? "VICTORIA" : "DERROTA");
-        const int duracion = _modoInfinito ? static_cast<int>(_gestorOleadas.tiempoDePartida()) :
-            _partida.obtenerDuracionSegundos();
-        const std::array<std::string, 7> lineas{{resultado,
-            "Duracion: " + std::to_string(duracion) + " s",
-            "Enemigos eliminados: " + std::to_string(_partida.obtenerEnemigosEliminados()),
-            "Chatarra recogida: " + std::to_string(_partida.obtenerChatarraObtenida()),
-            "Nivel alcanzado: " + std::to_string(_partida.obtenerNivelAlcanzado()),
-            "Puntaje: " + std::to_string(_partida.obtenerPuntaje()),
-            _partidaGuardada ? (_modoInfinito ? "Victoria registrada al derrotar al jefe" :
-                "Resultado guardado") : "No se pudo guardar el resultado"}};
-        for (std::size_t indice = 0; indice < lineas.size(); ++indice)
+        char lineas[7][64] = {
+            "DERROTA", "Duracion: ", "Enemigos eliminados: ", "Chatarra recogida: ",
+            "Nivel alcanzado: ", "Puntaje: ", "No se pudo guardar el resultado"
+        };
+        int duracion = _partida.obtenerDuracionSegundos();
+        if (_modoInfinito)
         {
-            sf::Text texto(fuenteDanio, lineas[indice], indice == 0 ? 54 : 28);
+            strcpy(lineas[0], "FIN DEL MODO INFINITO");
+            duracion = _gestorOleadas.tiempoDePartida();
+        }
+        else if (_partida.fueVictoria())
+        {
+            strcpy(lineas[0], "VICTORIA");
+        }
+        agregarNumeroPantalla(lineas[1], sizeof(lineas[1]), duracion);
+        strcat(lineas[1], " s");
+        agregarNumeroPantalla(lineas[2], sizeof(lineas[2]), _partida.obtenerEnemigosEliminados());
+        agregarNumeroPantalla(lineas[3], sizeof(lineas[3]), _partida.obtenerChatarraObtenida());
+        agregarNumeroPantalla(lineas[4], sizeof(lineas[4]), _partida.obtenerNivelAlcanzado());
+        agregarNumeroPantalla(lineas[5], sizeof(lineas[5]), _partida.obtenerPuntaje());
+        if (_partidaGuardada)
+        {
+            strcpy(lineas[6], "Resultado guardado");
+            if (_modoInfinito)
+            {
+                strcpy(lineas[6], "Victoria registrada al derrotar al jefe");
+            }
+        }
+        for (int indice = 0; indice < 7; indice++)
+        {
+            sf::Text texto(fuenteDanio, lineas[indice], 28);
+            texto.setFillColor(sf::Color(220, 230, 235));
+            if (indice == 0)
+            {
+                texto.setCharacterSize(54);
+                texto.setFillColor(sf::Color(255, 190, 55));
+            }
             const sf::FloatRect area = texto.getLocalBounds();
             texto.setOrigin({area.position.x + area.size.x / 2.0f, area.position.y});
             texto.setPosition({tamanio.x / 2.0f, tamanio.y * (0.16f + indice * 0.07f)});
-            texto.setFillColor(indice == 0 ? sf::Color(255, 190, 55) : sf::Color(220, 230, 235));
             ventana.draw(texto);
         }
         if (puedeContinuarEnInfinito())
