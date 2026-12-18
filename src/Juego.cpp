@@ -2085,16 +2085,17 @@ void Juego::prepararCartas()
     {
         return;
     }
-    for (int i = 0; i < 3; i++)
+    for (int i = 0; i < CANTIDAD_MEJORAS; i++)
     {
         _cartasDisponibles[i] = false;
     }
     ArchivoMejoras archivo;
-    const std::vector<Mejora> catalogo = archivo.leerCatalogo();
-    for (std::size_t i = 0; i < catalogo.size(); i++)
+    Mejora catalogo[CANTIDAD_MEJORAS];
+    int cantidad = archivo.leerCatalogo(catalogo);
+    for (int i = 0; i < cantidad; i++)
     {
         const Mejora& mejora = catalogo[i];
-        if (mejora.idMejora >= 1 && mejora.idMejora <= 3 &&
+        if (mejora.idMejora >= 1 && mejora.idMejora <= CANTIDAD_MEJORAS &&
             mejora.nivelActual < mejora.nivelMaximo)
         {
             _cartasDisponibles[mejora.idMejora - 1] = true;
@@ -2329,8 +2330,9 @@ bool Juego::comprarMejoraPermanente()
         return false;
     }
     ArchivoMejoras archivo;
-    std::vector<Mejora> catalogo = archivo.leerCatalogo();
-    for (std::size_t i = 0; i < catalogo.size(); i++)
+    Mejora catalogo[CANTIDAD_MEJORAS];
+    int cantidad = archivo.leerCatalogo(catalogo);
+    for (int i = 0; i < cantidad; i++)
     {
         Mejora& mejora = catalogo[i];
         if (mejora.idMejora != 1 || mejora.nivelActual >= mejora.nivelMaximo)
@@ -2342,7 +2344,7 @@ bool Juego::comprarMejoraPermanente()
             return false;
         }
         ++mejora.nivelActual;
-        if (!archivo.guardarCatalogo(catalogo))
+        if (!archivo.guardarCatalogo(catalogo, cantidad))
         {
             jugador.ganarChatarra(COSTO);
             return false;

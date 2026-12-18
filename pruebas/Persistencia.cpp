@@ -3,7 +3,6 @@
 #include "ArchivoMejoras.h"
 #include "ArchivoEnemigos.h"
 #include "ArchivoPartidas.h"
-#include "CarpetaDatos.h"
 #include "GestorOleadas.h"
 
 #include <algorithm>
@@ -16,6 +15,11 @@
 
 namespace
 {
+const int BASICO = (int)TipoEnemigo::Basico;
+const int RAPIDO = (int)TipoEnemigo::Rapido;
+const int RESISTENTE = (int)TipoEnemigo::Resistente;
+const int JEFE = (int)TipoEnemigo::Jefe;
+
 bool comprobar(bool condicion, const char* caso)
 {
     if (!condicion)
@@ -39,8 +43,7 @@ bool coincideEstadisticas(Enemigo enemigo, int vida, int dano, float velocidad)
 
 bool escribirIncompleto(const char* nombre)
 {
-    asegurarCarpetaDatos();
-    FILE* archivo = fopen(obtenerRutaDatos(nombre).c_str(), "wb");
+    FILE* archivo = fopen(nombre, "wb");
     if (archivo == nullptr)
     {
         return false;
@@ -54,11 +57,14 @@ int main(int cantidadArgumentos, char** argumentos)
 {
     if (cantidadArgumentos == 2 && std::strcmp(argumentos[1], "--ruta") == 0)
     {
-        std::cout << obtenerRutaDatos("Jugadores.dat") << '\n';
+        std::cout << "datos/Jugadores.dat" << '\n';
         return 0;
     }
     bool correcto = true;
-    if (!prepararDatosPrueba())
+    // El juego usa rutas relativas. Las escrituras deben quedar en una copia de prueba.
+    const std::string carpeta = obtenerCarpetaSalidasPrueba() + "/persistencia_" + std::to_string(_getpid());
+    if (_mkdir(carpeta.c_str()) != 0 || !copiarCatalogosPrueba(carpeta + "/datos") ||
+        _chdir(carpeta.c_str()) != 0)
     {
         return 1;
     }
@@ -68,18 +74,18 @@ int main(int cantidadArgumentos, char** argumentos)
     correcto &= comprobar(perfiles.leer().obtenerPuntajeMaximo() == 123, "leer perfil");
     correcto &= comprobar(!perfiles.guardar(RegistroJugador(-1, 0, 0)) && perfiles.leer().obtenerNivelMaximo() == 4,
         "perfil invalido no pisa el existente");
-    correcto &= comprobar(escribirIncompleto("Jugadores.dat") && perfiles.leer().obtenerNivelMaximo() == 1,
+    correcto &= comprobar(escribirIncompleto("datos/Jugadores.dat") && perfiles.leer().obtenerNivelMaximo() == 1,
         "perfil truncado no carga bytes parciales");
     correcto &= comprobar(perfiles.guardar(RegistroJugador(4, 123, 200)), "restaurar perfil de prueba");
     ArchivoMejoras mejoras;
-    auto catalogo = mejoras.leerCatalogo();
-    correcto &= comprobar(catalogo.size() == 3, "catalogo de mejoras inicial");
+    Mejora catalogo[CANTIDAD_MEJORAS];
+    int cantidadMejoras = mejoras.leerCatalogo(catalogo);
+    correcto &= comprobar(cantidadMejoras == CANTIDAD_MEJORAS, "catalogo de mejoras inicial");
     catalogo[0].nivelActual = 2;
     catalogo[1].nivelActual = 1;
-    catalogo.resize(2);
-    correcto &= comprobar(mejoras.guardarCatalogo(catalogo), "guardar catalogo anterior a Rebote");
-    catalogo = mejoras.leerCatalogo();
-    correcto &= comprobar(catalogo.size() == 3 && catalogo[2].idMejora == 3 &&
+    correcto &= comprobar(mejoras.guardarCatalogo(catalogo, 2), "guardar catalogo anterior a Rebote");
+    cantidadMejoras = mejoras.leerCatalogo(catalogo);
+    correcto &= comprobar(cantidadMejoras == CANTIDAD_MEJORAS && catalogo[2].idMejora == 3 &&
         catalogo[2].nivelActual == 0, "catalogo anterior incorpora Rebote");
     Jugador jugador;
     correcto &= comprobar(jugador.getNivel() == 4 && jugador.getChatarra() == 200 &&
@@ -88,7 +94,8 @@ int main(int cantidadArgumentos, char** argumentos)
     correcto &= comprobar(perfiles.leer().obtenerChatarraTotal() == 205 && perfiles.leer().obtenerPuntajeMaximo() == 123,
         "guardar progreso conserva record de puntaje");
     std::memset(catalogo[0].nombre, 'X', sizeof(catalogo[0].nombre));
-    correcto &= comprobar(!mejoras.guardarCatalogo(catalogo) && mejoras.leerCatalogo()[0].nivelActual == 2,
+    correcto &= comprobar(!mejoras.guardarCatalogo(catalogo, cantidadMejoras) &&
+        mejoras.leerCatalogo(catalogo) == CANTIDAD_MEJORAS && catalogo[0].nivelActual == 2,
         "nombre sin terminador rechazado antes de escribir");
     jugador.ganarExperiencia(550);
     correcto &= comprobar(jugador.aplicarMejoraElegida(3) && jugador.requiereElegirMejora() &&
@@ -97,13 +104,13 @@ int main(int cantidadArgumentos, char** argumentos)
     Jugador recargado;
     correcto &= comprobar(recargado.getRebotes() == 1 && recargado.getVelocidad() == 7 &&
         recargado.getVidaMaxima() == jugador.getVidaMaxima(), "reabrir restaura las mejoras");
-    correcto &= comprobar(escribirIncompleto("Mejoras.dat") && mejoras.leerCatalogo().size() == 3,
+    correcto &= comprobar(escribirIncompleto("datos/Mejoras.dat") && mejoras.leerCatalogo(catalogo) == CANTIDAD_MEJORAS,
         "mejoras truncadas recuperan catalogo inicial");
 
     ArchivoEnemigos enemigos;
     std::vector<RegistroEnemigo> variantes;
     const bool cargadoInicial = enemigos.leerCatalogo(variantes);
-    const std::string rutaEnemigos = obtenerRutaDatos(ArchivoEnemigos::RUTA);
+    const std::string rutaEnemigos = ArchivoEnemigos::RUTA;
     correcto &= comprobar(cargadoInicial && variantes.size() == 4 &&
         std::filesystem::file_size(rutaEnemigos) == 4 * 68,
         "carga el catalogo de enemigos incluido");
@@ -216,7 +223,7 @@ int main(int cantidadArgumentos, char** argumentos)
         !compatibilidad[RAPIDO].estaEliminado() && !compatibilidad[RESISTENTE].estaEliminado() &&
         std::filesystem::file_size(rutaEnemigos) == 4 * 64,
         "lee el formato anterior con sus valores y sin reescribirlo");
-    correcto &= comprobar(escribirIncompleto("Enemigos.dat"), "prepara catalogo truncado");
+    correcto &= comprobar(escribirIncompleto("datos/Enemigos.dat"), "prepara catalogo truncado");
     correcto &= comprobar(!enemigos.leerCatalogo(compatibilidad) &&
         std::filesystem::file_size(rutaEnemigos) == 1,
         "rechaza el catalogo truncado y conserva el archivo");
@@ -242,9 +249,10 @@ int main(int cantidadArgumentos, char** argumentos)
         primeraLeida.obtenerPuntaje() == victoria.obtenerPuntaje(),
         "acceso directo leer(pos) con fseek recupera el registro");
     correcto &= comprobar(jugador.restablecerProgreso() && perfiles.leer().obtenerNivelMaximo() == 1 &&
-        perfiles.leer().obtenerChatarraTotal() == 0 && mejoras.leerCatalogo()[0].nivelActual == 0 &&
+        perfiles.leer().obtenerChatarraTotal() == 0 &&
+        mejoras.leerCatalogo(catalogo) == CANTIDAD_MEJORAS && catalogo[0].nivelActual == 0 &&
         partidas.cantidadRegistros() == 2, "reinicio de perfil no borra historial");
-    correcto &= comprobar(escribirIncompleto("Partidas.dat") && partidas.cantidadRegistros() == -1,
+    correcto &= comprobar(escribirIncompleto("datos/Partidas.dat") && partidas.cantidadRegistros() == -1,
         "historial truncado se detecta antes de anexar");
     Partida nueva(1);
     nueva.marcarDerrota();

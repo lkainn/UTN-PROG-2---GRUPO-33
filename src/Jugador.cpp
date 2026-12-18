@@ -6,7 +6,6 @@
 #include <climits>
 #include <cmath>
 #include <cstring>
-#include <vector>
 
 Mejora::Mejora(int id, const char* nombreInicial, int actual,
                int maximo, const char* descripcionInicial)
@@ -45,8 +44,9 @@ Jugador::Jugador()
     _rebotes = 0;
 
     ArchivoMejoras archivoMejoras;
-    std::vector<Mejora> catalogo = archivoMejoras.leerCatalogo();
-    for (int i = 0; i < (int)catalogo.size(); i++)
+    Mejora catalogo[CANTIDAD_MEJORAS];
+    int cantidad = archivoMejoras.leerCatalogo(catalogo);
+    for (int i = 0; i < cantidad; i++)
     {
         if (catalogo[i].idMejora == 1)
         {
@@ -224,8 +224,9 @@ bool Jugador::aplicarMejoraElegida(int idMejora)
     }
 
     ArchivoMejoras archivo;
-    std::vector<Mejora> catalogo = archivo.leerCatalogo();
-    for (int i = 0; i < (int)catalogo.size(); i++)
+    Mejora catalogo[CANTIDAD_MEJORAS];
+    int cantidad = archivo.leerCatalogo(catalogo);
+    for (int i = 0; i < cantidad; i++)
     {
         if (catalogo[i].idMejora != idMejora ||
             catalogo[i].nivelActual >= catalogo[i].nivelMaximo)
@@ -234,7 +235,7 @@ bool Jugador::aplicarMejoraElegida(int idMejora)
         }
 
         catalogo[i].nivelActual++;
-        if (!archivo.guardarCatalogo(catalogo))
+        if (!archivo.guardarCatalogo(catalogo, cantidad))
         {
             return false;
         }
@@ -483,13 +484,11 @@ bool Jugador::restablecerProgreso()
     ArchivoJugadores archivo;
     ArchivoMejoras archivoMejoras;
 
-    std::vector<Mejora> iniciales;
-    iniciales.push_back(Mejora(1, "Vida Maxima", 0, 5, "Aumenta tu salud limite"));
-    iniciales.push_back(Mejora(2, "Velocidad", 0, 3, "Corres mas rapido"));
-    iniciales.push_back(Mejora(3, "Rebote", 0, 3, "Tus balas rebotan a otro enemigo"));
+    Mejora iniciales[CANTIDAD_MEJORAS];
+    archivoMejoras.crearCatalogoInicial(iniciales);
 
     RegistroJugador registroInicial(1, 0, 0);
-    if (!archivo.guardar(registroInicial) || !archivoMejoras.guardarCatalogo(iniciales))
+    if (!archivo.guardar(registroInicial) || !archivoMejoras.guardarCatalogo(iniciales, CANTIDAD_MEJORAS))
     {
         return false;
     }
