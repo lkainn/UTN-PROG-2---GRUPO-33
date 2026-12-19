@@ -88,7 +88,8 @@ bool RegistroArma::esValido() const
 
 bool ArchivoArmas::obtenerRuta(char* ruta, int capacidad) const
 {
-    if (ruta == NULL || static_cast<int>(strlen(RUTA_ARCHIVO_ARMAS)) >= capacidad)
+    const int espacioNecesario = sizeof(RUTA_ARCHIVO_ARMAS);
+    if (ruta == NULL || capacidad < espacioNecesario)
     {
         return false;
     }
@@ -166,12 +167,12 @@ bool ArchivoArmas::escribirRegistro(FILE* archivo, const RegistroArma& registro)
 bool ArchivoArmas::ordenarCatalogo(const std::vector<RegistroArma>& registros,
                                    std::vector<RegistroArma>& ordenados) const
 {
-    if (static_cast<int>(registros.size()) != CANTIDAD_ARMAS)
+    if (registros.size() != CANTIDAD_ARMAS)
     {
         return false;
     }
 
-    for (int i = 0; i < static_cast<int>(registros.size()); i++)
+    for (int i = 0; i < CANTIDAD_ARMAS; i++)
     {
         const RegistroArma& registro = registros[i];
         const int idArma = registro.obtenerIdArma();
@@ -213,7 +214,7 @@ bool ArchivoArmas::leerCatalogo(std::vector<RegistroArma>& catalogo) const
         return false;
     }
 
-    const long bytesEsperados = static_cast<long>(TAMANIO_REGISTRO * CANTIDAD_ARMAS);
+    const int bytesEsperados = TAMANIO_REGISTRO * CANTIDAD_ARMAS;
     bool leido = fseek(archivo, 0, SEEK_END) == 0 &&
                  ftell(archivo) == bytesEsperados &&
                  fseek(archivo, 0, SEEK_SET) == 0;
@@ -237,7 +238,7 @@ bool ArchivoArmas::leerCatalogo(std::vector<RegistroArma>& catalogo) const
 bool ArchivoArmas::guardarCatalogo(const std::vector<RegistroArma>& catalogo) const
 {
     if (sizeof(int) != 4 || sizeof(float) != 4 ||
-        static_cast<int>(catalogo.size()) != CANTIDAD_ARMAS)
+        catalogo.size() != CANTIDAD_ARMAS)
     {
         return false;
     }

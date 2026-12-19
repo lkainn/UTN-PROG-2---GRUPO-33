@@ -5,7 +5,6 @@
 #include <cfloat>
 #include <climits>
 #include <cmath>
-#include <cstdio>
 #include <cstdlib>
 
 const float RADIO_ESTACION = 100.0f;
@@ -162,23 +161,25 @@ void EstacionMejoras::abrirMenu(const InventarioArmas& inventario)
         return;
     }
 
-    std::vector<int> candidatos;
+    int candidatos[CANTIDAD_ARMAS_INVENTARIO];
+    int cantidadCandidatos = 0;
     for (int idArma = 1; idArma <= CANTIDAD_ARMAS_INVENTARIO; idArma++)
     {
         if (inventario.puedeRecibirArma(idArma))
         {
-            candidatos.push_back(idArma);
+            candidatos[cantidadCandidatos] = idArma;
+            cantidadCandidatos++;
         }
     }
-    if (candidatos.empty())
+    if (cantidadCandidatos == 0)
     {
         return;
     }
 
-    const int zonaX = static_cast<int>(coordenadaX);
-    const int zonaY = static_cast<int>(coordenadaY);
-    int indiceZona = 0;
-    const int cantidadZonas = static_cast<int>(_ofertasGuardadas.size());
+    const int zonaX = coordenadaX;
+    const int zonaY = coordenadaY;
+    std::size_t indiceZona = 0;
+    const std::size_t cantidadZonas = _ofertasGuardadas.size();
 
     // Se conserva el orden por X e Y que tenia el guardado anterior.
     while (indiceZona < cantidadZonas &&
@@ -192,7 +193,7 @@ void EstacionMejoras::abrirMenu(const InventarioArmas& inventario)
     {
         OfertasZonaEstacion nuevaZona(zonaX, zonaY);
         _ofertasGuardadas.push_back(nuevaZona);
-        for (int i = static_cast<int>(_ofertasGuardadas.size()) - 1; i > indiceZona; i--)
+        for (std::size_t i = cantidadZonas; i > indiceZona; i--)
         {
             _ofertasGuardadas[i] = _ofertasGuardadas[i - 1];
         }
@@ -201,7 +202,6 @@ void EstacionMejoras::abrirMenu(const InventarioArmas& inventario)
 
     OfertasZonaEstacion& zona = _ofertasGuardadas[indiceZona];
     bool candidatosMezclados = false;
-    const int cantidadCandidatos = static_cast<int>(candidatos.size());
 
     for (int indice = 0; indice < CANTIDAD_OFERTAS_ESTACION; indice++)
     {
@@ -248,7 +248,7 @@ bool EstacionMejoras::confirmarEleccion(int indice, InventarioArmas& inventario,
     }
     else
     {
-        _costo = static_cast<int>(siguienteCosto);
+        _costo = siguienteCosto;
     }
 
     _menuAbierto = false;
@@ -289,11 +289,18 @@ bool EstacionMejoras::agregarTexto(char* texto, int capacidad, int& longitud,
 bool EstacionMejoras::agregarPorcentaje(char* texto, int capacidad, int& longitud,
                                         int porcentaje, const char* detalle) const
 {
-    char digitos[32];
-    snprintf(digitos, sizeof(digitos), "%d", porcentaje);
+    // El ultimo caracter queda en cero para terminar el texto.
+    char digitos[12] = {};
+    int inicio = sizeof(digitos) - 1;
+    do
+    {
+        inicio--;
+        digitos[inicio] = '0' + porcentaje % 10;
+        porcentaje /= 10;
+    } while (porcentaje > 0);
 
     return agregarTexto(texto, capacidad, longitud, " | +") &&
-           agregarTexto(texto, capacidad, longitud, digitos) &&
+           agregarTexto(texto, capacidad, longitud, &digitos[inicio]) &&
            agregarTexto(texto, capacidad, longitud, detalle);
 }
 
