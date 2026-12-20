@@ -1,151 +1,152 @@
 #include "Partida.h"
-#include "ArchivoPartidaEnCurso.h"
 
 const int Partida::PUNTOS_POR_ENEMIGO = 10;
 const int Partida::PUNTOS_POR_CHATARRA = 2;
 const int Partida::PUNTOS_POR_VICTORIA = 5000;
 
-Partida::Partida(int _idJugador)
-    : idPartida(0),           // lo asigna ArchivoPartidas al guardar
-      idJugador(_idJugador),
-      puntaje(0),
-      nivelAlcanzado(1),
-      enemigosEliminados(0),
-      chatarraObtenida(0),
-      duracionSegundos(0.0f),
-      resultado(ResultadoPartida::EnCurso) {
+Partida::Partida(int idJugador)
+{
+    _idPartida = 0; // Lo asigna ArchivoPartidas al guardar
+    _idJugador = idJugador;
+    _puntaje = 0;
+    _nivelAlcanzado = 1;
+    _enemigosEliminados = 0;
+    _chatarraObtenida = 0;
+    _duracionSegundos = 0.0f;
+    _resultado = ResultadoPartida::EnCurso;
 }
 
-// El reloj se detiene al terminar: la duracion que se guarda es la del momento
-// del desenlace, no la de cuando el jugador cierra la pantalla de resultado.
-void Partida::actualizar(float dt) {
-    if (resultado != ResultadoPartida::EnCurso) {
+void Partida::actualizar(float dt)
+{
+    if (_resultado != ResultadoPartida::EnCurso)
+    {
         return;
     }
-    if (dt > 0.0f) {
-        duracionSegundos += dt;
+    if (dt > 0.0f)
+    {
+        _duracionSegundos += dt;
     }
 }
 
-void Partida::registrarEliminados(int cantidad) {
-    if (cantidad <= 0) {
+void Partida::registrarEliminados(int cantidad)
+{
+    if (cantidad <= 0)
+    {
         return;
     }
-    enemigosEliminados += cantidad;
+    _enemigosEliminados += cantidad;
     recalcularPuntaje();
 }
 
-void Partida::registrarChatarra(int cantidad) {
-    if (cantidad <= 0) {
+void Partida::registrarChatarra(int cantidad)
+{
+    if (cantidad <= 0)
+    {
         return;
     }
-    chatarraObtenida += cantidad;
+    _chatarraObtenida += cantidad;
     recalcularPuntaje();
 }
 
-// Se guarda el mayor alcanzado y no el ultimo informado: asi una mejora que
-// baje el nivel, o un informe fuera de orden, no empeoran el registro.
-void Partida::registrarNivel(int nivel) {
-    if (nivel > nivelAlcanzado) {
-        nivelAlcanzado = nivel;
+void Partida::registrarNivel(int nivel)
+{
+    if (nivel > _nivelAlcanzado)
+    {
+        _nivelAlcanzado = nivel;
         recalcularPuntaje();
     }
 }
 
-// Los dos desenlaces solo valen si la partida seguia en curso. Sin esta
-// guarda, un jugador que muere en el mismo fotograma en que cae el jefe
-// podria terminar con derrota pisando la victoria, o al reves, segun el orden
-// en que el ciclo de juego revise cada condicion.
-void Partida::marcarVictoria() {
-    if (resultado == ResultadoPartida::EnCurso) {
-        resultado = ResultadoPartida::Victoria;
+void Partida::marcarVictoria()
+{
+    if (_resultado == ResultadoPartida::EnCurso)
+    {
+        _resultado = ResultadoPartida::Victoria;
         recalcularPuntaje();
     }
 }
 
-void Partida::marcarDerrota() {
-    if (resultado == ResultadoPartida::EnCurso) {
-        resultado = ResultadoPartida::Derrota;
+void Partida::marcarDerrota()
+{
+    if (_resultado == ResultadoPartida::EnCurso)
+    {
+        _resultado = ResultadoPartida::Derrota;
     }
 }
 
-bool Partida::estaEnCurso() const {
-    return resultado == ResultadoPartida::EnCurso;
+bool Partida::estaEnCurso() const
+{
+    return _resultado == ResultadoPartida::EnCurso;
 }
 
-ResultadoPartida Partida::obtenerResultado() const {
-    return resultado;
+ResultadoPartida Partida::obtenerResultado() const
+{
+    return _resultado;
 }
 
-bool Partida::fueVictoria() const {
-    return resultado == ResultadoPartida::Victoria;
+bool Partida::fueVictoria() const
+{
+    return _resultado == ResultadoPartida::Victoria;
 }
 
-int Partida::obtenerIdPartida() const {
-    return idPartida;
+int Partida::obtenerIdPartida() const
+{
+    return _idPartida;
 }
 
-int Partida::obtenerIdJugador() const {
-    return idJugador;
+int Partida::obtenerIdJugador() const
+{
+    return _idJugador;
 }
 
-int Partida::obtenerPuntaje() const {
-    return puntaje;
+int Partida::obtenerPuntaje() const
+{
+    return _puntaje;
 }
 
-int Partida::obtenerNivelAlcanzado() const {
-    return nivelAlcanzado;
+int Partida::obtenerNivelAlcanzado() const
+{
+    return _nivelAlcanzado;
 }
 
-int Partida::obtenerEnemigosEliminados() const {
-    return enemigosEliminados;
+int Partida::obtenerEnemigosEliminados() const
+{
+    return _enemigosEliminados;
 }
 
-int Partida::obtenerChatarraObtenida() const {
-    return chatarraObtenida;
+int Partida::obtenerChatarraObtenida() const
+{
+    return _chatarraObtenida;
 }
 
-int Partida::obtenerDuracionSegundos() const {
-    return (int)duracionSegundos;
+int Partida::obtenerDuracionSegundos() const
+{
+    return (int)_duracionSegundos;
 }
 
-void Partida::asignarIdPartida(int id) {
-    if (id > 0) {
-        idPartida = id;
+void Partida::asignarIdPartida(int id)
+{
+    if (id > 0)
+    {
+        _idPartida = id;
     }
 }
 
-// El puntaje se recalcula entero en vez de irse sumando, para que no dependa
-// del orden en que llegaron los datos y para que la formula se lea de una vez.
-//
-// La cuenta se hace en long long y se recorta, porque el producto de dos int
-// grandes desborda silenciosamente: no avisa, devuelve un numero negativo.
-void Partida::recalcularPuntaje() {
+void Partida::recalcularPuntaje()
+{
     long long total = 0;
-    total += (long long)enemigosEliminados * PUNTOS_POR_ENEMIGO;
-    total += (long long)chatarraObtenida * PUNTOS_POR_CHATARRA;
+    total += (long long)_enemigosEliminados * PUNTOS_POR_ENEMIGO;
+    total += (long long)_chatarraObtenida * PUNTOS_POR_CHATARRA;
 
-    if (resultado == ResultadoPartida::Victoria) {
+    if (_resultado == ResultadoPartida::Victoria)
+    {
         total += PUNTOS_POR_VICTORIA;
     }
 
-    const long long MAXIMO = 2147483647LL;  // el mayor int que entra en el .dat
-    puntaje = (int)(total > MAXIMO ? MAXIMO : total);
-}
-
-bool Partida::transferirEstado(ArchivoPartidaEnCurso& archivo)
-{
-    if (!archivo(idPartida, idJugador, nivelAlcanzado, enemigosEliminados,
-                 chatarraObtenida, duracionSegundos, resultado) ||
-        idPartida < 0 || idJugador < 1 || nivelAlcanzado < 1 || enemigosEliminados < 0 ||
-        chatarraObtenida < 0 || duracionSegundos < 0.0f || duracionSegundos >= 1.0e9f ||
-        (resultado != ResultadoPartida::EnCurso && resultado != ResultadoPartida::Victoria))
+    const long long MAXIMO = 2147483647LL; // Mayor entero que entra en Partidas.dat
+    if (total > MAXIMO)
     {
-        return false;
+        total = MAXIMO;
     }
-    if (archivo.leyendo())
-    {
-        recalcularPuntaje();
-    }
-    return true;
+    _puntaje = (int)total;
 }

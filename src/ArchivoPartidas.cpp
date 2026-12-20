@@ -1,30 +1,162 @@
 #include "ArchivoPartidas.h"
 
-#include "CarpetaDatos.h"
-#include <cstddef>
+#include <cstdio>
 
 const char* ArchivoPartidas::RUTA = "datos/Partidas.dat";
 
-namespace
+const char NOMBRE_ARCHIVO_PARTIDAS[] = "Partidas.dat";
+const int CAPACIDAD_RUTA_PARTIDAS = 512;
+const int TAMANIO_REGISTRO_PARTIDA = 32;
+
+RegistroPartida::RegistroPartida(int idPartida, int idJugador, int puntaje,
+                                 int nivelAlcanzado, int enemigosEliminados,
+                                 int chatarraObtenida, int duracionSegundos,
+                                 bool victoria)
 {
-bool registroValido(const RegistroPartida& registro)
-{
-    const auto* bytes = reinterpret_cast<const unsigned char*>(&registro);
-    return bytes[offsetof(RegistroPartida, victoria)] <= 1 &&
-        registro.idPartida > 0 && registro.idJugador > 0 && registro.puntaje >= 0 &&
-        registro.nivelAlcanzado >= 1 && registro.enemigosEliminados >= 0 &&
-        registro.chatarraObtenida >= 0 && registro.duracionSegundos >= 0;
-}
+    _idPartida = idPartida;
+    _idJugador = idJugador;
+    _puntaje = puntaje;
+    _nivelAlcanzado = nivelAlcanzado;
+    _enemigosEliminados = enemigosEliminados;
+    _chatarraObtenida = chatarraObtenida;
+    _duracionSegundos = duracionSegundos;
+    _victoria = victoria;
 }
 
-int ArchivoPartidas::cantidadRegistros() {
-    FILE* archivo = fopen(obtenerRutaDatos(RUTA).c_str(), "rb");
-    if (archivo == NULL) {
-        return 0;  // todavia no se jugo ninguna partida
+int RegistroPartida::obtenerIdPartida() const
+{
+    return _idPartida;
+}
+
+int RegistroPartida::obtenerIdJugador() const
+{
+    return _idJugador;
+}
+
+int RegistroPartida::obtenerPuntaje() const
+{
+    return _puntaje;
+}
+
+int RegistroPartida::obtenerNivelAlcanzado() const
+{
+    return _nivelAlcanzado;
+}
+
+int RegistroPartida::obtenerEnemigosEliminados() const
+{
+    return _enemigosEliminados;
+}
+
+int RegistroPartida::obtenerChatarraObtenida() const
+{
+    return _chatarraObtenida;
+}
+
+int RegistroPartida::obtenerDuracionSegundos() const
+{
+    return _duracionSegundos;
+}
+
+bool RegistroPartida::fueVictoria() const
+{
+    return _victoria;
+}
+
+bool RegistroPartida::esValido() const
+{
+    return _idPartida > 0 && _idJugador > 0 && _puntaje >= 0 &&
+           _nivelAlcanzado >= 1 && _enemigosEliminados >= 0 &&
+           _chatarraObtenida >= 0 && _duracionSegundos >= 0;
+}
+
+bool ArchivoPartidas::obtenerRuta(char* ruta, int capacidad) const
+{
+    const int cantidad = std::snprintf(ruta, capacidad, "datos/%s",
+                                       NOMBRE_ARCHIVO_PARTIDAS);
+    return cantidad >= 0 && cantidad < capacidad;
+}
+
+bool ArchivoPartidas::leerRegistro(FILE* archivo, RegistroPartida& registro) const
+{
+    int idPartida = 0;
+    int idJugador = 0;
+    int puntaje = 0;
+    int nivelAlcanzado = 0;
+    int enemigosEliminados = 0;
+    int chatarraObtenida = 0;
+    int duracionSegundos = 0;
+    char estadoVictoria[4] = {0, 0, 0, 0};
+
+    // Cada registro ocupa 32 bytes: 7 enteros (28 bytes) + 1 byte booleano + 3 de relleno.
+    if (fread(&idPartida, sizeof(int), 1, archivo) != 1 ||
+        fread(&idJugador, sizeof(int), 1, archivo) != 1 ||
+        fread(&puntaje, sizeof(int), 1, archivo) != 1 ||
+        fread(&nivelAlcanzado, sizeof(int), 1, archivo) != 1 ||
+        fread(&enemigosEliminados, sizeof(int), 1, archivo) != 1 ||
+        fread(&chatarraObtenida, sizeof(int), 1, archivo) != 1 ||
+        fread(&duracionSegundos, sizeof(int), 1, archivo) != 1 ||
+        fread(estadoVictoria, sizeof(estadoVictoria), 1, archivo) != 1)
+    {
+        return false;
     }
 
-    // En vez de leer todo el historial, se mide el archivo: fseek al final y
-    // ftell dice cuantos bytes ocupa.
+    if (estadoVictoria[0] != 0 && estadoVictoria[0] != 1)
+    {
+        return false;
+    }
+
+    RegistroPartida leido(idPartida, idJugador, puntaje, nivelAlcanzado,
+                          enemigosEliminados, chatarraObtenida,
+                          duracionSegundos, estadoVictoria[0] == 1);
+    if (!leido.esValido())
+    {
+        return false;
+    }
+
+    registro = leido;
+    return true;
+}
+
+bool ArchivoPartidas::escribirRegistro(FILE* archivo, const RegistroPartida& registro) const
+{
+    const int idPartida = registro.obtenerIdPartida();
+    const int idJugador = registro.obtenerIdJugador();
+    const int puntaje = registro.obtenerPuntaje();
+    const int nivelAlcanzado = registro.obtenerNivelAlcanzado();
+    const int enemigosEliminados = registro.obtenerEnemigosEliminados();
+    const int chatarraObtenida = registro.obtenerChatarraObtenida();
+    const int duracionSegundos = registro.obtenerDuracionSegundos();
+    char estadoVictoria[4] = {0, 0, 0, 0};
+    if (registro.fueVictoria())
+    {
+        estadoVictoria[0] = 1;
+    }
+
+    return fwrite(&idPartida, sizeof(int), 1, archivo) == 1 &&
+           fwrite(&idJugador, sizeof(int), 1, archivo) == 1 &&
+           fwrite(&puntaje, sizeof(int), 1, archivo) == 1 &&
+           fwrite(&nivelAlcanzado, sizeof(int), 1, archivo) == 1 &&
+           fwrite(&enemigosEliminados, sizeof(int), 1, archivo) == 1 &&
+           fwrite(&chatarraObtenida, sizeof(int), 1, archivo) == 1 &&
+           fwrite(&duracionSegundos, sizeof(int), 1, archivo) == 1 &&
+           fwrite(estadoVictoria, sizeof(estadoVictoria), 1, archivo) == 1;
+}
+
+int ArchivoPartidas::cantidadRegistros() const
+{
+    char ruta[CAPACIDAD_RUTA_PARTIDAS];
+    if (!obtenerRuta(ruta, CAPACIDAD_RUTA_PARTIDAS))
+    {
+        return -1;
+    }
+
+    FILE* archivo = fopen(ruta, "rb");
+    if (archivo == NULL)
+    {
+        return 0;
+    }
+
     if (fseek(archivo, 0, SEEK_END) != 0)
     {
         fclose(archivo);
@@ -33,20 +165,47 @@ int ArchivoPartidas::cantidadRegistros() {
     const long bytes = ftell(archivo);
     fclose(archivo);
 
-    if (bytes < 0 || bytes % static_cast<long>(sizeof(RegistroPartida)) != 0)
+    if (bytes < 0 || bytes % TAMANIO_REGISTRO_PARTIDA != 0)
     {
         return -1;
     }
-    if (bytes == 0) {
-        return 0;
-    }
-    return (int)(bytes / (long)sizeof(RegistroPartida));
+    return (int)(bytes / TAMANIO_REGISTRO_PARTIDA);
 }
 
-bool ArchivoPartidas::agregar(Partida& partida) {
-    // Una partida en curso no se guarda: su duracion y su resultado todavia
-    // pueden cambiar.
-    if (partida.estaEnCurso() || partida.obtenerIdPartida() > 0) {
+bool ArchivoPartidas::leer(int pos, RegistroPartida& registro) const
+{
+    if (pos < 0)
+    {
+        return false;
+    }
+
+    char ruta[CAPACIDAD_RUTA_PARTIDAS];
+    if (!obtenerRuta(ruta, CAPACIDAD_RUTA_PARTIDAS))
+    {
+        return false;
+    }
+
+    FILE* archivo = fopen(ruta, "rb");
+    if (archivo == NULL)
+    {
+        return false;
+    }
+
+    const long desplazamiento = (long)pos * TAMANIO_REGISTRO_PARTIDA;
+    bool leido = false;
+    if (fseek(archivo, desplazamiento, SEEK_SET) == 0)
+    {
+        leido = leerRegistro(archivo, registro);
+    }
+    fclose(archivo);
+    return leido;
+}
+
+bool ArchivoPartidas::agregar(Partida& partida) const
+{
+    // Solo se guardan partidas terminadas y que todavia no tengan ID asignado.
+    if (partida.estaEnCurso() || partida.obtenerIdPartida() > 0)
+    {
         return false;
     }
 
@@ -55,82 +214,156 @@ bool ArchivoPartidas::agregar(Partida& partida) {
     {
         return false;
     }
-    RegistroPartida registro{};
-    registro.idPartida = cantidad + 1;
-    registro.idJugador = partida.obtenerIdJugador();
-    registro.puntaje = partida.obtenerPuntaje();
-    registro.nivelAlcanzado = partida.obtenerNivelAlcanzado();
-    registro.enemigosEliminados = partida.obtenerEnemigosEliminados();
-    registro.chatarraObtenida = partida.obtenerChatarraObtenida();
-    registro.duracionSegundos = partida.obtenerDuracionSegundos();
-    registro.victoria = partida.fueVictoria();
-    if (!registroValido(registro))
+
+    RegistroPartida registro(
+        cantidad + 1,
+        partida.obtenerIdJugador(),
+        partida.obtenerPuntaje(),
+        partida.obtenerNivelAlcanzado(),
+        partida.obtenerEnemigosEliminados(),
+        partida.obtenerChatarraObtenida(),
+        partida.obtenerDuracionSegundos(),
+        partida.fueVictoria()
+    );
+    if (!registro.esValido())
     {
         return false;
     }
 
-    // fopen crea el archivo, pero no la carpeta que lo contiene.
-    asegurarCarpetaDatos();
-
-    // "ab" agrega al final sin borrar lo que ya habia, y crea el archivo si no
-    // existe. Con "wb" cada partida pisaria el historial entero.
-    FILE* archivo = fopen(obtenerRutaDatos(RUTA).c_str(), "ab");
-    if (archivo == NULL) {
-        return false;  // el disco esta protegido o la ruta es invalida
+    char ruta[CAPACIDAD_RUTA_PARTIDAS];
+    if (!obtenerRuta(ruta, CAPACIDAD_RUTA_PARTIDAS))
+    {
+        return false;
     }
 
-    const bool escrito =
-        fwrite(&registro, sizeof(RegistroPartida), 1, archivo) == 1;
+    // "ab" agrega al final sin pisar el historial anterior.
+    FILE* archivo = fopen(ruta, "ab");
+    if (archivo == NULL)
+    {
+        return false;
+    }
+
+    const bool escrito = escribirRegistro(archivo, registro);
     const bool cerrado = fclose(archivo) == 0;
 
-    // El numero de registro se devuelve a la partida recien si quedo guardada.
-    if (escrito && cerrado) {
-        partida.asignarIdPartida(registro.idPartida);
+    if (escrito && cerrado)
+    {
+        partida.asignarIdPartida(registro.obtenerIdPartida());
     }
     return escrito && cerrado;
 }
 
-std::vector<RegistroPartida> ArchivoPartidas::leerTodas() {
-    std::vector<RegistroPartida> historial;
-
-    FILE* archivo = fopen(obtenerRutaDatos(RUTA).c_str(), "rb");
-    if (archivo == NULL) {
-        return historial;  // vacio: todavia no hay partidas
+int ArchivoPartidas::leerTodos(RegistroPartida* registros, int capacidad) const
+{
+    if (registros == NULL || capacidad <= 0)
+    {
+        return 0;
     }
 
-    // fread devuelve cuantos registros COMPLETOS leyo. Si el archivo quedo
-    // cortado por la mitad, el ultimo pedazo se descarta en lugar de cargar
-    // basura.
+    char ruta[CAPACIDAD_RUTA_PARTIDAS];
+    if (!obtenerRuta(ruta, CAPACIDAD_RUTA_PARTIDAS))
+    {
+        return 0;
+    }
+
+    FILE* archivo = fopen(ruta, "rb");
+    if (archivo == NULL)
+    {
+        return 0;
+    }
+
+    int cantidadLeida = 0;
     RegistroPartida registro;
-    while (fread(&registro, sizeof(RegistroPartida), 1, archivo) == 1) {
-        if (registroValido(registro))
+    while (cantidadLeida < capacidad && leerRegistro(archivo, registro))
+    {
+        registros[cantidadLeida] = registro;
+        cantidadLeida++;
+    }
+    fclose(archivo);
+    return cantidadLeida;
+}
+
+std::vector<RegistroPartida> ArchivoPartidas::leerTodas() const
+{
+    std::vector<RegistroPartida> historial;
+
+    char ruta[CAPACIDAD_RUTA_PARTIDAS];
+    if (!obtenerRuta(ruta, CAPACIDAD_RUTA_PARTIDAS))
+    {
+        return historial;
+    }
+
+    FILE* archivo = fopen(ruta, "rb");
+    if (archivo == NULL)
+    {
+        return historial;
+    }
+
+    // Lee de a un registro y descarta los corruptos o incompletos al final.
+    while (!feof(archivo))
+    {
+        const long inicio = ftell(archivo);
+        RegistroPartida registro;
+        if (leerRegistro(archivo, registro))
         {
             historial.push_back(registro);
         }
+        else
+        {
+            if (feof(archivo) || inicio < 0)
+            {
+                break;
+            }
+            if (fseek(archivo, inicio + TAMANIO_REGISTRO_PARTIDA, SEEK_SET) != 0)
+            {
+                break;
+            }
+        }
     }
     fclose(archivo);
-
     return historial;
 }
 
-int ArchivoPartidas::mejorPuntaje() {
-    const std::vector<RegistroPartida> historial = leerTodas();
+int ArchivoPartidas::mejorPuntaje() const
+{
+    const int cantidad = cantidadRegistros();
+    if (cantidad <= 0)
+    {
+        return 0;
+    }
 
+    // Memoria dinamica: se reserva espacio exacto segun los registros del archivo.
+    RegistroPartida* historial = new RegistroPartida[cantidad];
+    if (historial == NULL)
+    {
+        return 0;
+    }
+
+    const int leidos = leerTodos(historial, cantidad);
     int mejor = 0;
-    for (const RegistroPartida& registro : historial) {
-        if (registro.puntaje > mejor) {
-            mejor = registro.puntaje;
+    for (int i = 0; i < leidos; i++)
+    {
+        if (historial[i].obtenerPuntaje() > mejor)
+        {
+            mejor = historial[i].obtenerPuntaje();
         }
     }
+
+    delete[] historial;
     return mejor;
 }
 
-bool ArchivoPartidas::vaciar() {
-    asegurarCarpetaDatos();
+bool ArchivoPartidas::vaciar() const
+{
+    char ruta[CAPACIDAD_RUTA_PARTIDAS];
+    if (!obtenerRuta(ruta, CAPACIDAD_RUTA_PARTIDAS))
+    {
+        return false;
+    }
 
-    // Abrir en "wb" y cerrar deja el archivo en cero bytes.
-    FILE* archivo = fopen(obtenerRutaDatos(RUTA).c_str(), "wb");
-    if (archivo == NULL) {
+    FILE* archivo = fopen(ruta, "wb");
+    if (archivo == NULL)
+    {
         return false;
     }
     return fclose(archivo) == 0;

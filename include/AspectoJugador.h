@@ -2,14 +2,12 @@
 
 #include "TiposCompartidos.h"
 #include <SFML/Graphics.hpp>
-#include <array>
-#include <cstddef>
-#include <string>
+#include <cstdio>
 
 class AspectoJugador
 {
 public:
-    explicit AspectoJugador(const char* carpeta = "recursos/personajes");
+    AspectoJugador(const char* carpeta = "recursos/personajes");
     void actualizar(Posicion posicion);
     void orientarHacia(Posicion origen, Posicion objetivo);
     Posicion obtenerDireccionVista() const;
@@ -18,23 +16,18 @@ public:
                  bool vivo, bool herido = false) const;
     bool texturaDisponible() const;
     bool animacionDisponible() const;
-    Posicion obtenerMano(Posicion posicion, std::size_t slot, bool vivo = true) const;
-    void dibujarAgarre(sf::RenderTarget& destino, Posicion posicion, std::size_t slot,
+    Posicion obtenerMano(Posicion posicion, int slot, bool vivo = true) const;
+    void dibujarAgarre(sf::RenderTarget& destino, Posicion posicion, int slot,
                       bool vivo, bool herido = false) const;
 
 private:
-    struct ManoAtlas
-    {
-        Posicion palma{};
-        sf::Vector2i recorteDedos{};
-    };
+    bool esFinito(float valor) const;
 
-    using PoseAtlas = std::array<ManoAtlas, 2>;
-    using DireccionesAtlas = std::array<std::array<PoseAtlas, 24>, 8>;
-
-    std::array<sf::Texture, 8> _cuerposAtlas;
-    std::array<sf::Texture, 8> _dedosAtlas;
-    std::array<DireccionesAtlas, 2> _posesAtlas{};
+    sf::Texture _cuerposAtlas[8];
+    sf::Texture _dedosAtlas[8];
+    // Indices en el mismo orden que animacion.txt: direccion, clip, cuadro y mano.
+    Posicion _palmasAtlas[8][2][24][2];
+    sf::Vector2i _recortesDedos[8][2][24][2]{};
     sf::Vector2f _origenAtlas{};
     float _escalaAtlas = 1.0f;
     float _largoPasoAtlas = 1.0f;
@@ -55,7 +48,18 @@ private:
 
     bool cargar(const char* carpeta);
     bool cargarAtlas(const char* carpeta);
-    bool cargarAtlasDesde(const std::string& carpeta);
+    bool cargarAtlasDesde(const char* carpeta);
+    bool leerAtlas(FILE* archivo);
+    bool leerManos(FILE* archivo, int direccion, int clip, int cuadro);
+    bool cargarTexturaAtlas(sf::Texture& textura, const char* carpeta,
+                            const char* nombre, sf::Vector2u medidas);
+    int calcularDireccion(float x, float y) const;
+    void dibujarPieza(sf::RenderTarget& destino, const sf::Transform& transformacion,
+                      sf::Color color, const sf::Vector2f contorno[], int cantidad) const;
+    sf::Transform girarPieza(sf::Transform padre, sf::Vector2f pivote, float grados) const;
+    void avanzarCiclo(float avance, float largoPaso);
+    float obtenerSentido() const;
+    sf::Color obtenerColor(bool vivo, bool herido) const;
     void actualizarAtlas(Posicion posicion);
     int obtenerCuadroAtlas(bool vivo) const;
     int obtenerClipAtlas(bool vivo) const;
@@ -63,7 +67,7 @@ private:
                       bool vivo, sf::Color color) const;
     float obtenerPaso(bool vivo) const;
     sf::Transform obtenerTransformacionCuerpo(Posicion posicion, bool vivo) const;
-    sf::Transform obtenerTransformacionBrazo(Posicion posicion, std::size_t slot,
+    sf::Transform obtenerTransformacionBrazo(Posicion posicion, int slot,
                                              bool antebrazo, bool vivo) const;
     void dibujarArticulado(sf::RenderTarget& destino, Posicion posicion,
                           sf::Color color) const;

@@ -1,46 +1,109 @@
 #include "ArchivoJugadores.h"
+#include <climits>
+#include <cstdio>
 
-#include "CarpetaDatos.h"
-#include <limits>
+const char NOMBRE_ARCHIVO_JUGADORES[] = "Jugadores.dat";
+const int CAPACIDAD_RUTA_JUGADORES = 512;
 
-namespace
+RegistroJugador::RegistroJugador(int nivelMaximo, int puntajeMaximo, int chatarraTotal)
 {
-bool registroValido(const RegistroJugador& registro)
-{
-    return registro.nivelMaximo >= 1 &&
-        registro.nivelMaximo <= (std::numeric_limits<int>::max() - 100) / 50 &&
-        registro.puntajeMaximo >= 0 && registro.chatarraTotal >= 0;
+    _nivelMaximo = nivelMaximo;
+    _puntajeMaximo = puntajeMaximo;
+    _chatarraTotal = chatarraTotal;
 }
+
+int RegistroJugador::obtenerNivelMaximo() const
+{
+    return _nivelMaximo;
 }
 
-bool ArchivoJugadores::guardar(const RegistroJugador& registro)
+int RegistroJugador::obtenerPuntajeMaximo() const
 {
-    if (!registroValido(registro))
+    return _puntajeMaximo;
+}
+
+int RegistroJugador::obtenerChatarraTotal() const
+{
+    return _chatarraTotal;
+}
+
+void RegistroJugador::establecerNivelMaximo(int nivelMaximo)
+{
+    _nivelMaximo = nivelMaximo;
+}
+
+void RegistroJugador::establecerPuntajeMaximo(int puntajeMaximo)
+{
+    _puntajeMaximo = puntajeMaximo;
+}
+
+void RegistroJugador::establecerChatarraTotal(int chatarraTotal)
+{
+    _chatarraTotal = chatarraTotal;
+}
+
+bool RegistroJugador::esValido() const
+{
+    const int nivelTope = (INT_MAX - 100) / 50;
+    return _nivelMaximo >= 1 && _nivelMaximo <= nivelTope &&
+           _puntajeMaximo >= 0 && _chatarraTotal >= 0;
+}
+
+bool ArchivoJugadores::obtenerRuta(char* ruta, int capacidad) const
+{
+    const int cantidad = std::snprintf(ruta, capacidad, "datos/%s",
+                                       NOMBRE_ARCHIVO_JUGADORES);
+    return cantidad >= 0 && cantidad < capacidad;
+}
+
+bool ArchivoJugadores::guardar(const RegistroJugador& registro) const
+{
+    if (!registro.esValido())
     {
         return false;
     }
-    asegurarCarpetaDatos();
-    FILE* archivo = fopen(obtenerRutaDatos("Jugadores.dat").c_str(), "wb");
-    if (archivo == nullptr)
+
+    char ruta[CAPACIDAD_RUTA_JUGADORES];
+    if (!obtenerRuta(ruta, CAPACIDAD_RUTA_JUGADORES))
     {
         return false;
     }
+
+    FILE* archivo = fopen(ruta, "wb");
+    if (archivo == NULL)
+    {
+        return false;
+    }
+
     const bool escrito = fwrite(&registro, sizeof(RegistroJugador), 1, archivo) == 1;
     const bool cerrado = fclose(archivo) == 0;
     return escrito && cerrado;
 }
 
-RegistroJugador ArchivoJugadores::leer()
+RegistroJugador ArchivoJugadores::leer() const
 {
-    const RegistroJugador inicial{1, 0, 0};
-    FILE* archivo = fopen(obtenerRutaDatos("Jugadores.dat").c_str(), "rb");
-    if (archivo == nullptr)
+    const RegistroJugador inicial(1, 0, 0);
+
+    char ruta[CAPACIDAD_RUTA_JUGADORES];
+    if (!obtenerRuta(ruta, CAPACIDAD_RUTA_JUGADORES))
     {
         return inicial;
     }
-    RegistroJugador registro{};
+
+    FILE* archivo = fopen(ruta, "rb");
+    if (archivo == NULL)
+    {
+        return inicial;
+    }
+
+    RegistroJugador registro;
     const bool leido = fread(&registro, sizeof(RegistroJugador), 1, archivo) == 1;
-    const bool fin = fgetc(archivo) == EOF && !ferror(archivo);
+    const bool finDeArchivo = fgetc(archivo) == EOF && !ferror(archivo);
     fclose(archivo);
-    return leido && fin && registroValido(registro) ? registro : inicial;
+
+    if (leido && finDeArchivo && registro.esValido())
+    {
+        return registro;
+    }
+    return inicial;
 }

@@ -1,28 +1,48 @@
 #pragma once
 
-/*Datos compartidos
+class Posicion
+{
+public:
+    Posicion(float x = 0.0f, float y = 0.0f);
 
- Tipo y Significado
+    float obtenerX() const;
+    float obtenerY() const;
+    void establecerX(float x);
+    void establecerY(float y);
+    void desplazar(float diferenciaX, float diferenciaY);
 
- Posicion: Coordenadas x e y en el espacio de juego.
- FormaColision: Rectangulo con posicion x, y y dimensiones ancho, alto.
- Recompensa: Experiencia y chatarra otorgadas al eliminar un enemigo.
-*/
-
-
-struct Posicion {
-    float x;
-    float y;
+private:
+    float _x;
+    float _y;
 };
 
-struct FormaColision {
-    float x;
-    float y;
-    float ancho;
-    float alto;
+class FormaColision
+{
+public:
+    FormaColision(float x = 0.0f, float y = 0.0f,
+                   float ancho = 0.0f, float alto = 0.0f);
+
+    float obtenerX() const;
+    float obtenerY() const;
+    float obtenerAncho() const;
+    float obtenerAlto() const;
+
+private:
+    float _x;
+    float _y;
+    float _ancho;
+    float _alto;
 };
 
-struct Recompensa {
-    int experiencia;
-    int chatarra;
+class Recompensa
+{
+public:
+    Recompensa(int experiencia = 0, int chatarra = 0);
+
+    int obtenerExperiencia() const;
+    int obtenerChatarra() const;
+
+private:
+    int _experiencia;
+    int _chatarra;
 };

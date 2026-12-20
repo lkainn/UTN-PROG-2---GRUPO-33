@@ -2,12 +2,11 @@
 
 #include "TiposCompartidos.h"
 #include <SFML/Graphics.hpp>
-#include <array>
 
 class AspectoArmas
 {
 public:
-    explicit AspectoArmas(const char* carpeta = "recursos/armas");
+    AspectoArmas(const char* carpeta = "recursos/armas");
     void dibujar(sf::RenderTarget& destino, Posicion centroJugador,
                  float angulo, bool metralleta) const;
     void dibujar(sf::RenderTarget& destino, Posicion centroJugador,
@@ -23,10 +22,12 @@ public:
                                 int idArma, bool reflejada) const;
 
 private:
-    std::array<sf::Texture, 4> _texturas;
-    std::array<sf::IntRect, 4> _recortes;
-    std::array<bool, 4> _disponibles;
-    bool cargar(std::size_t indice, const char* carpeta, const char* nombre);
+    bool esFinito(float valor) const;
+
+    sf::Texture _texturas[4];
+    sf::IntRect _recortes[4];
+    bool _disponibles[4];
+    bool cargar(int indice, const char* carpeta, const char* nombre);
     sf::RectangleShape crearFigura(Posicion anclaje, float angulo, int idArma,
                                   bool enMano = false, bool reflejada = false) const;
 };
