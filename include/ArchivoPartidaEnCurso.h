@@ -199,7 +199,17 @@ private:
 
     bool transferir(Posicion& posicion)
     {
-        return (*this)(posicion.x, posicion.y);
+        float x = posicion.obtenerX();
+        float y = posicion.obtenerY();
+        if (!(*this)(x, y))
+        {
+            return false;
+        }
+        if (_lectura)
+        {
+            posicion = Posicion(x, y);
+        }
+        return true;
     }
 
     bool transferir(std::mt19937& generador)

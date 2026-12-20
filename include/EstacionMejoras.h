@@ -1,22 +1,32 @@
-#pragma once
-
-class ArchivoPartidaEnCurso;
+#ifndef ESTACION_MEJORAS_H
+#define ESTACION_MEJORAS_H
 
 #include "InventarioArmas.h"
 #include "TiposCompartidos.h"
 
-#include <array>
-#include <cstddef>
-#include <map>
-#include <random>
-#include <string>
-#include <utility>
+#include <vector>
 
-// Prototipo de ofertas de combate; integrar luego con el catalogo de mejoras.
+const int CANTIDAD_OFERTAS_ESTACION = 3;
+
+class OfertasZonaEstacion
+{
+public:
+    OfertasZonaEstacion(int zonaX = 0, int zonaY = 0);
+    bool correspondeA(int zonaX, int zonaY) const;
+    bool estaAntesDe(int zonaX, int zonaY) const;
+    bool estaAntesDe(const OfertasZonaEstacion& otra) const;
+    OfertaArma obtenerOferta(int indice) const;
+    void establecerOferta(int indice, const OfertaArma& oferta);
+
+private:
+    int _zonaX;
+    int _zonaY;
+    OfertaArma _ofertas[CANTIDAD_OFERTAS_ESTACION];
+};
+
 class EstacionMejoras
 {
 public:
-    bool transferirEstado(ArchivoPartidaEnCurso& archivo);
     EstacionMejoras();
     Posicion obtenerPosicion() const;
     void establecerPosicion(Posicion posicion);
@@ -24,20 +34,26 @@ public:
     bool estaCerca(Posicion posicion) const;
     bool puedeComprar(Posicion posicion, int chatarra) const;
     bool menuAbierto() const;
-    void abrirMenu(const InventarioArmas& inventario, std::mt19937& generador);
+    void abrirMenu(const InventarioArmas& inventario);
     void cancelarCompra();
-    bool confirmarEleccion(std::size_t indice, InventarioArmas& inventario,
+    bool confirmarEleccion(int indice, InventarioArmas& inventario,
                            bool confirmarReemplazo = false);
-    OfertaArma obtenerOferta(std::size_t indice) const;
-    std::string describirOpcion(std::size_t indice, const char* nombreArma) const;
+    OfertaArma obtenerOferta(int indice) const;
+    bool describirOpcion(int indice, const char* nombreArma,
+                         char* texto, int capacidad) const;
 
 private:
     Posicion _posicion;
     int _costo;
     bool _menuAbierto;
-    std::array<OfertaArma, 3> _ofertas;
-    // Hay una estacion por zona; cancelar conserva sus ofertas durante la ejecucion.
-    std::map<std::pair<int, int>, std::array<OfertaArma, 3>> _ofertasGuardadas;
-    OfertaArma generarOferta(int idArma, const InventarioArmas& inventario,
-                            std::mt19937& generador) const;
+    OfertaArma _ofertas[CANTIDAD_OFERTAS_ESTACION];
+    std::vector<OfertasZonaEstacion> _ofertasGuardadas;
+
+    OfertaArma generarOferta(int idArma, const InventarioArmas& inventario) const;
+    bool agregarTexto(char* texto, int capacidad, int& longitud,
+                      const char* fragmento) const;
+    bool agregarPorcentaje(char* texto, int capacidad, int& longitud,
+                           int porcentaje, const char* detalle) const;
 };
+
+#endif // ESTACION_MEJORAS_H

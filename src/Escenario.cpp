@@ -2,54 +2,68 @@
 
 #include "Configuracion.h"
 
-#include <array>
-#include <fstream>
-#include <cmath>
+#include <cfloat>
+#include <climits>
+#include <cstdio>
 
 Escenario::Escenario()
     : _texturaSuelo{},
-      _fondo({static_cast<float>(Configuracion::ANCHO_VENTANA),
-              static_cast<float>(Configuracion::ALTO_VENTANA)}),
-      _vista(sf::FloatRect({0.0f, 0.0f}, _fondo.getSize())),
-      _fondoDisponible(cargarSuelo())
+      _vista(sf::FloatRect({0.0f, 0.0f},
+                          {Configuracion::ANCHO_VENTANA, Configuracion::ALTO_VENTANA})),
+      _fondoDisponible(false)
 {
+    _fondoDisponible = cargarSuelo("recursos/entorno/suelo_chatarra_v1.png") ||
+        cargarSuelo("../../recursos/entorno/suelo_chatarra_v1.png");
     if (_fondoDisponible)
     {
         _texturaSuelo.setSmooth(false);
-        _fondo.setTexture(&_texturaSuelo, true);
-    }
-    else
-    {
-        _fondo.setFillColor(sf::Color(28, 31, 36));
     }
 }
 
-bool Escenario::cargarSuelo()
+bool Escenario::cargarSuelo(const char* ruta)
 {
-    constexpr std::array<const char*, 2> RUTAS_SUELO{{
-        "recursos/entorno/suelo_chatarra_v1.png",
-        "../../recursos/entorno/suelo_chatarra_v1.png"
-    }};
-
-    for (const char* ruta : RUTAS_SUELO)
+    FILE* archivo = fopen(ruta, "rb");
+    if (archivo == nullptr)
     {
-        std::ifstream archivo(ruta, std::ios::binary);
-        if (archivo.good() && _texturaSuelo.loadFromFile(ruta))
-        {
-            return true;
-        }
+        return false;
     }
-    return false;
+    fclose(archivo);
+    return _texturaSuelo.loadFromFile(ruta);
+}
+
+float Escenario::calcularInicioBaldosa(float coordenada, float medida) const
+{
+    const double indice = coordenada / medida;
+    if (indice <= INT_MIN || indice >= INT_MAX)
+    {
+        // A esa magnitud, el resultado de la division en float ya es entero.
+        return indice * medida;
+    }
+
+    int baldosa = indice;
+    if (baldosa > indice)
+    {
+        --baldosa;
+    }
+    return baldosa * medida;
 }
 
 void Escenario::dibujar(sf::RenderTarget& destino) const
 {
     const FormaColision area = obtenerAreaVisible();
-    const sf::Vector2f tamanio = _fondo.getSize();
-    const float inicioX = std::floor(area.x / tamanio.x) * tamanio.x;
-    const float inicioY = std::floor(area.y / tamanio.y) * tamanio.y;
-    // Copiar la figura es seguro mientras la textura propietaria siga viva.
-    sf::RectangleShape baldosa = _fondo;
+    const sf::Vector2f tamanio = _vista.getSize();
+    const float inicioX = calcularInicioBaldosa(area.obtenerX(), tamanio.x);
+    const float inicioY = calcularInicioBaldosa(area.obtenerY(), tamanio.y);
+    sf::RectangleShape baldosa(tamanio);
+    if (_fondoDisponible)
+    {
+        baldosa.setTexture(&_texturaSuelo, true);
+    }
+    else
+    {
+        baldosa.setFillColor(sf::Color(28, 31, 36));
+    }
+
     for (int fila = 0; fila < 2; ++fila)
     {
         for (int columna = 0; columna < 2; ++columna)
@@ -63,9 +77,11 @@ void Escenario::dibujar(sf::RenderTarget& destino) const
 
 void Escenario::actualizar(Posicion posicionJugador)
 {
-    if (std::isfinite(posicionJugador.x) && std::isfinite(posicionJugador.y))
+    const float x = posicionJugador.obtenerX();
+    const float y = posicionJugador.obtenerY();
+    if (x >= -FLT_MAX && x <= FLT_MAX && y >= -FLT_MAX && y <= FLT_MAX)
     {
-        _vista.setCenter({posicionJugador.x, posicionJugador.y});
+        _vista.setCenter({x, y});
     }
 }
 

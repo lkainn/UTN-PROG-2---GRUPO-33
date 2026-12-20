@@ -1,31 +1,37 @@
 #pragma once
 
-class ArchivoPartidaEnCurso;
-
 #include "TiposCompartidos.h"
-#include <limits>
-#include <cstdint>
 #include <vector>
 
-//const despues del metodo es para que el metodo no pueda modificar los atributos de proyectil.
-
-class Proyectil {
+class ImpactoProyectil
+{
 public:
-    bool transferirEstado(ArchivoPartidaEnCurso& archivo);
+    ImpactoProyectil(int primeraParte = 0, int segundaParte = 0);
+    bool coincideCon(int primeraParte, int segundaParte) const;
+
+private:
+    int _primeraParte;
+    int _segundaParte;
+};
+
+class Proyectil
+{
+public:
     Proyectil(Posicion posicion, float velocidadX, float velocidadY,
-              float ancho, float alto, int dano, int idArma = 0,
-              int maximoImpactos = 1);
+              float ancho, float alto, int dano,
+              int idArma = 0, int maximoImpactos = 1);
 
     void actualizar(float segundos);
     void desactivar();
     void limitarAlcance(float alcance);
     void desviar(float angulo);
-    bool registrarImpacto(std::uint64_t idEnemigo);
+    bool registrarImpacto(int primeraParte, int segundaParte = 0);
     void configurarRebotes(int cantidad);
     bool puedeRebotar() const;
-    bool yaImpacto(std::uint64_t idEnemigo) const;
+    bool yaImpacto(int primeraParte, int segundaParte = 0) const;
     bool rebotarHacia(Posicion objetivo);
     void terminarImpacto();
+    bool tieneAlcanceLimitado() const;
     float obtenerDistanciaRestante() const;
 
     Posicion obtenerPosicion() const;
@@ -37,6 +43,8 @@ public:
     bool estaActivo() const;
 
 private:
+    bool esFinito(float valor) const;
+
     Posicion _posicion;
     float _velocidadX;
     float _velocidadY;
@@ -44,10 +52,11 @@ private:
     float _alto;
     int _dano;
     bool _activo;
-    float _distanciaRestante = std::numeric_limits<float>::infinity();
+    bool _alcanceLimitado = false;
+    float _distanciaRestante = 0.0f;
     int _idArma;
     int _impactosRestantes;
     int _rebotesRestantes = 0;
     bool _trayectoRebote = false;
-    std::vector<std::uint64_t> _enemigosImpactados;
+    std::vector<ImpactoProyectil> _enemigosImpactados;
 };

@@ -1,14 +1,21 @@
 #include "Juego.h"
 
+#include <cstdlib>
+#include <ctime>
 #include <iostream>
 #include <stdexcept>
 
 int main()
 {
+    srand(time(NULL));
+
     try
     {
         Juego juego;
-        juego.ejecutar();
+        if (!juego.ejecutar())
+        {
+            return 1;
+        }
     }
     catch (const std::runtime_error& error)
     {
@@ -17,4 +24,3 @@ int main()
     }
     return 0;
 }
-

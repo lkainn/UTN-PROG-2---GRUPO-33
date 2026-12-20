@@ -1,27 +1,32 @@
-#pragma once
+#ifndef ASPECTO_ENCUENTROS_H
+#define ASPECTO_ENCUENTROS_H
 
 #include "EncuentroAleatorio.h"
-
 #include <SFML/Graphics.hpp>
-#include <array>
-#include <cstddef>
+
+
+const int CANTIDAD_ENCUENTROS = 2;
+const int CANTIDAD_ESTADOS_ENCUENTRO = 2;
 
 class AspectoEncuentros
 {
 public:
-    explicit AspectoEncuentros(const char* carpeta = "recursos/encuentros");
+    AspectoEncuentros(const char* carpeta = "recursos/encuentros");
+
     bool texturaDisponible(TipoEncuentro tipo) const;
     void dibujar(sf::RenderTarget& destino, const ObjetoEncuentro& objeto,
                  bool cerca = false, bool puedeInteractuar = false) const;
 
 private:
-    std::array<sf::Texture, 2> _texturas;
-    std::array<sf::IntRect, 2> _recortes;
-    std::array<int, 2> _anchosCelda;
-    std::array<std::array<sf::Vector2f, 2>, 2> _puntosApoyo;
-    std::array<bool, 2> _disponibles;
+    sf::Texture _texturas[CANTIDAD_ENCUENTROS];
+    sf::IntRect _recortes[CANTIDAD_ENCUENTROS];
+    int _anchosCelda[CANTIDAD_ENCUENTROS];
+    sf::Vector2f _puntosApoyo[CANTIDAD_ENCUENTROS][CANTIDAD_ESTADOS_ENCUENTRO];
+    bool _disponibles[CANTIDAD_ENCUENTROS];
 
-    bool cargar(std::size_t indice, const char* carpeta, const char* nombre);
+    bool cargar(int indice, const char* carpeta, const char* nombre);
     void dibujarRespaldo(sf::RenderTarget& destino,
-                        const ObjetoEncuentro& objeto) const;
+                         const ObjetoEncuentro& objeto) const;
 };
+
+#endif // ASPECTO_ENCUENTROS_H

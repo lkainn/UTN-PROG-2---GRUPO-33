@@ -15,6 +15,7 @@
 #include "Minimapa.h"
 #include "Partida.h"
 #include "ArchivoPartidas.h"
+#include "SistemaColisiones.h"
 
 #include <SFML/Graphics.hpp>
 
@@ -23,16 +24,14 @@
 #include <vector>
 #include <string>
 #include <random>
-#include <cstdint>
 
 class Juego {
 public:
     Juego();
 
-    void ejecutar();
+    bool ejecutar();
 
 private:
-    explicit Juego(const ArchivoArmas::Catalogo& catalogoArmas);
     enum class EstadoJuego
     {
         Menu,
@@ -46,11 +45,7 @@ private:
     };
     EstadoJuego _estado = EstadoJuego::Menu;
     int _opcionMenu = 0;
-    bool _continuacionDisponible = false;
     std::string _mensajeMenu;
-    struct EstadoGuardado;
-    bool guardarPartida();
-    bool reanudarPartida();
     bool confirmarNuevaPartida();
     void salirDelJuego();
     void manejarEscape();
@@ -87,7 +82,6 @@ private:
         TipoRecurso tipo;
         int cantidad;
         Posicion posicion;
-        bool transferirEstado(ArchivoPartidaEnCurso& archivo);
     };
 
     struct IndicadorRecurso {
@@ -99,10 +93,11 @@ private:
 
     sf::RenderWindow ventana;
     Escenario _escenario;
+    SistemaColisiones _colisiones;
     EstacionMejoras _estacionMejoras;
     std::mt19937 _generador{std::random_device{}()};
-    EncuentroAleatorio _encuentros{_generador()};
-    // Prestado del mapa; std::map conserva el nodo al generar otras zonas.
+    EncuentroAleatorio _encuentros;
+    // Prestado de la lista; std::list conserva el nodo al generar otras zonas.
     ObjetoEncuentro* _estacionSeleccionada = nullptr;
     int _costoCofre = 15;
     InventarioArmas _inventarioArmas;
@@ -156,6 +151,7 @@ private:
     void actualizarDanoContacto(float segundos);
     void actualizarIndicadoresDanio(float segundos);
     void actualizarRecursos(float segundos);
+    bool obtenerPartesIdEnemigo(const Enemigo& enemigo, int& primeraParte, int& segundaParte) const;
     void actualizarProyectiles(float segundos);
     bool intentarRebote(Proyectil& proyectil, const std::vector<Enemigo>& enemigos);
     void dibujar();

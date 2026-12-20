@@ -1,82 +1,62 @@
-#pragma once
-
-class ArchivoPartidaEnCurso;
+#ifndef PARTIDA_H
+#define PARTIDA_H
 
 // Estado y resultado de una partida.
-//
-// Lleva la cuenta de lo que hay que mostrar mientras se juega y de lo que hay
-// que guardar al terminar: los mismos campos que el registro de Partidas.dat.
-//
-// No conoce a Jugador, a Enemigo ni a SFML: recibe numeros y devuelve numeros.
-// Quien coordina el ciclo de juego le informa lo que va pasando y le pregunta
-// si la partida sigue en curso.
-
-enum class ResultadoPartida {
+// Lleva los mismos datos que guarda cada registro en Partidas.dat.
+enum class ResultadoPartida
+{
     EnCurso,
-    Victoria,   // se derroto al jefe final
-    Derrota     // la vida del jugador llego a cero
+    Victoria,
+    Derrota
 };
 
-class Partida {
-    public:
-        bool transferirEstado(ArchivoPartidaEnCurso& archivo);
-        // Cuanto suma al puntaje cada enemigo eliminado.
-        static const int PUNTOS_POR_ENEMIGO;
+class Partida
+{
+public:
+    static const int PUNTOS_POR_ENEMIGO;
+    static const int PUNTOS_POR_CHATARRA;
+    static const int PUNTOS_POR_VICTORIA;
 
-        // Cuanto suma cada unidad de chatarra recogida.
-        static const int PUNTOS_POR_CHATARRA;
+    Partida(int idJugador);
 
-        // Premio por derrotar al jefe. Separa claramente una partida ganada
-        // de una sobrevivida mucho tiempo pero perdida.
-        static const int PUNTOS_POR_VICTORIA;
+    // Avanza el reloj de la partida mientras sigue en curso.
+    void actualizar(float dt);
 
-        explicit Partida(int idJugador);
+    // Datos que informa el ciclo de juego a medida que ocurren.
+    void registrarEliminados(int cantidad);
+    void registrarChatarra(int cantidad);
+    void registrarNivel(int nivel);
 
-        // Una vez por fotograma, solo mientras la partida sigue en curso: al
-        // terminar, la duracion queda congelada en el momento del desenlace.
-        void actualizar(float dt);
+    // El primer desenlace define el resultado y congela la partida.
+    void marcarVictoria();
+    void marcarDerrota();
 
-        // Datos que informa el ciclo de juego a medida que ocurren.
-        void registrarEliminados(int cantidad);
-        void registrarChatarra(int cantidad);
-        void registrarNivel(int nivel);
+    bool estaEnCurso() const;
+    ResultadoPartida obtenerResultado() const;
+    bool fueVictoria() const;
 
-        // Desenlaces. El primero que llegue define el resultado: una vez
-        // terminada, la partida ya no cambia.
-        void marcarVictoria();
-        void marcarDerrota();
+    int obtenerIdPartida() const;
+    int obtenerIdJugador() const;
+    int obtenerPuntaje() const;
+    int obtenerNivelAlcanzado() const;
+    int obtenerEnemigosEliminados() const;
+    int obtenerChatarraObtenida() const;
+    int obtenerDuracionSegundos() const;
 
-        // Consultas.
-        bool estaEnCurso() const;
-        ResultadoPartida obtenerResultado() const;
-        bool fueVictoria() const;
+    // Numero de registro asignado por ArchivoPartidas al guardar.
+    void asignarIdPartida(int id);
 
-        int obtenerIdPartida() const;
-        int obtenerIdJugador() const;
-        int obtenerPuntaje() const;
-        int obtenerNivelAlcanzado() const;
-        int obtenerEnemigosEliminados() const;
-        int obtenerChatarraObtenida() const;
+private:
+    int _idPartida;
+    int _idJugador;
+    int _puntaje;
+    int _nivelAlcanzado;
+    int _enemigosEliminados;
+    int _chatarraObtenida;
+    float _duracionSegundos;
+    ResultadoPartida _resultado;
 
-        // Entero, como lo guarda Partidas.dat. Adentro se acumula en float
-        // porque el delta time de cada fotograma es una fraccion de segundo.
-        int obtenerDuracionSegundos() const;
-
-        // Lo asigna quien escribe en Partidas.dat: es el numero de registro,
-        // y recien se conoce al guardar.
-        void asignarIdPartida(int id);
-
-    private:
-        int idPartida;
-        int idJugador;
-        int puntaje;
-        int nivelAlcanzado;
-        int enemigosEliminados;
-        int chatarraObtenida;
-        float duracionSegundos;
-        ResultadoPartida resultado;
-
-        // Recalcula el puntaje a partir de los contadores. Se llama cada vez
-        // que uno cambia, asi el valor mostrado siempre esta al dia.
-        void recalcularPuntaje();
+    void recalcularPuntaje();
 };
+
+#endif // PARTIDA_H

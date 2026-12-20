@@ -1,115 +1,107 @@
 #include "EncuentroAleatorio.h"
-#include "ArchivoPartidaEnCurso.h"
-
 #include <cmath>
-#include <limits>
-#include <random>
+#include <cstdlib>
 
-namespace
-{
-constexpr double TAMANIO_ZONA = 1200.0;
-constexpr int RADIO_GENERACION = 2;
+const float TAMANIO_ZONA = 1200.0f;
+const int RADIO_GENERACION = 2;
+
+EncuentroAleatorio::EncuentroAleatorio() {
 }
 
-EncuentroAleatorio::EncuentroAleatorio(std::uint32_t semilla)
-    : _semilla(semilla), _zonas{}
-{
+void EncuentroAleatorio::reiniciar() {
+    _zonas.clear();
 }
 
-void EncuentroAleatorio::generarAlrededor(Posicion posicion)
-{
-    if (!std::isfinite(posicion.x) || !std::isfinite(posicion.y))
-    {
-        return;
+bool EncuentroAleatorio::existeZona(int x, int y) const {
+    for (const ZonaEncuentro& zona : _zonas) {
+        if (zona.x == x && zona.y == y) {
+            return true;
+        }
     }
-    const double zonaX = std::floor(posicion.x / TAMANIO_ZONA);
-    const double zonaY = std::floor(posicion.y / TAMANIO_ZONA);
-    const double limite = std::numeric_limits<int>::max() - RADIO_GENERACION - 1;
-    if (zonaX < -limite || zonaX > limite || zonaY < -limite || zonaY > limite)
-    {
-        return;
-    }
-    const int centroX = static_cast<int>(zonaX);
-    const int centroY = static_cast<int>(zonaY);
-    for (int y = centroY - RADIO_GENERACION; y <= centroY + RADIO_GENERACION; ++y)
-    {
-        for (int x = centroX - RADIO_GENERACION; x <= centroX + RADIO_GENERACION; ++x)
-        {
+    return false;
+}
+
+void EncuentroAleatorio::generarAlrededor(Posicion posicion) {
+    int centroX = static_cast<int>(floor(posicion.obtenerX() / TAMANIO_ZONA));
+    int centroY = static_cast<int>(floor(posicion.obtenerY() / TAMANIO_ZONA));
+
+    for (int y = centroY - RADIO_GENERACION; y <= centroY + RADIO_GENERACION; y++) {
+        for (int x = centroX - RADIO_GENERACION; x <= centroX + RADIO_GENERACION; x++) {
             generarZona(x, y);
         }
     }
 }
 
-void EncuentroAleatorio::generarZona(int x, int y)
-{
-    const auto clave = std::make_pair(x, y);
-    if (_zonas.find(clave) != _zonas.end())
-    {
-        return;
+float EncuentroAleatorio::generarAleatorioEntre(float minimo, float maximo) {
+    int rango = static_cast<int>(maximo - minimo);
+    if (rango <= 0) {
+        return minimo;
     }
-    // Cada zona tiene su propio sorteo: el orden de exploracion no cambia el mapa.
-    std::seed_seq semillas{_semilla, static_cast<std::uint32_t>(x),
-                          static_cast<std::uint32_t>(y)};
-    std::mt19937 generador(semillas);
-    const auto posicion = [&](float minimoX, float maximoX, float minimoY, float maximoY)
-    {
-        return Posicion{
-            static_cast<float>(x * TAMANIO_ZONA +
-                std::uniform_real_distribution<float>(minimoX, maximoX)(generador)),
-            static_cast<float>(y * TAMANIO_ZONA +
-                std::uniform_real_distribution<float>(minimoY, maximoY)(generador))};
-    };
-    // Margenes y regiones separadas evitan objetos amontonados entre zonas.
-    Zona zona{{
-        {TipoEncuentro::Estacion, posicion(200.0f, 450.0f, 400.0f, 800.0f), false},
-        {TipoEncuentro::Cofre, posicion(700.0f, 1000.0f, 200.0f, 400.0f), false},
-        {TipoEncuentro::Cofre, posicion(700.0f, 1000.0f, 800.0f, 1000.0f), false}
-    }};
-    constexpr double PROBABILIDAD_COFRE = 0.25;
-    std::bernoulli_distribution sortearCofre(PROBABILIDAD_COFRE);
-    zona[1].presente = sortearCofre(generador);
-    zona[2].presente = sortearCofre(generador);
-    constexpr double PROBABILIDAD_ESTACION = 0.15;
-    zona[0].presente = std::bernoulli_distribution(PROBABILIDAD_ESTACION)(generador);
-    _zonas.emplace(clave, zona);
+    return minimo + static_cast<float>(rand() % (rango + 1));
 }
 
-ObjetoEncuentro* EncuentroAleatorio::buscarCercano(Posicion posicion, TipoEncuentro tipo)
-{
-    ObjetoEncuentro* encontrado = nullptr;
+Posicion EncuentroAleatorio::calcularPosicionEnZona(int zonaX, int zonaY,
+                                                    float minX, float maxX,
+                                                    float minY, float maxY) {
+    Posicion p(zonaX * TAMANIO_ZONA + generarAleatorioEntre(minX, maxX),
+               zonaY * TAMANIO_ZONA + generarAleatorioEntre(minY, maxY));
+    return p;
+}
+
+void EncuentroAleatorio::generarZona(int x, int y) {
+    if (existeZona(x, y)) {
+        return;
+    }
+
+    ZonaEncuentro zona{};
+    zona.x = x;
+    zona.y = y;
+
+    // Estacion de mejoras (izquierda de la zona, 15% de probabilidad)
+    zona.objetos[0].tipo = TipoEncuentro::Estacion;
+    zona.objetos[0].posicion = calcularPosicionEnZona(x, y, 200.0f, 450.0f, 400.0f, 800.0f);
+    zona.objetos[0].usado = false;
+    zona.objetos[0].presente = (rand() % 100) < 15;
+
+    // Primer cofre (arriba a la derecha, 25% de probabilidad)
+    zona.objetos[1].tipo = TipoEncuentro::Cofre;
+    zona.objetos[1].posicion = calcularPosicionEnZona(x, y, 700.0f, 1000.0f, 200.0f, 400.0f);
+    zona.objetos[1].usado = false;
+    zona.objetos[1].presente = (rand() % 100) < 25;
+
+    // Segundo cofre (abajo a la derecha, 25% de probabilidad)
+    zona.objetos[2].tipo = TipoEncuentro::Cofre;
+    zona.objetos[2].posicion = calcularPosicionEnZona(x, y, 700.0f, 1000.0f, 800.0f, 1000.0f);
+    zona.objetos[2].usado = false;
+    zona.objetos[2].presente = (rand() % 100) < 25;
+
+    _zonas.push_back(zona);
+}
+
+ObjetoEncuentro* EncuentroAleatorio::buscarCercano(Posicion posicion, TipoEncuentro tipo) {
+    ObjetoEncuentro* encontrado = NULL;
     float distanciaMinima = 100.0f;
-    for (auto& entrada : _zonas)
-    {
-        for (ObjetoEncuentro& objeto : entrada.second)
-        {
-            if (!objeto.presente || objeto.usado || objeto.tipo != tipo)
-            {
+
+    for (ZonaEncuentro& zona : _zonas) {
+        for (ObjetoEncuentro& objeto : zona.objetos) {
+            if (!objeto.presente || objeto.usado || objeto.tipo != tipo) {
                 continue;
             }
-            const float distancia = std::hypot(posicion.x - objeto.posicion.x,
-                                               posicion.y - objeto.posicion.y);
-            if (std::isfinite(distancia) && distancia <= distanciaMinima)
-            {
+
+            float dx = posicion.obtenerX() - objeto.posicion.obtenerX();
+            float dy = posicion.obtenerY() - objeto.posicion.obtenerY();
+            float distancia = sqrt(dx * dx + dy * dy);
+
+            if (distancia <= distanciaMinima) {
                 encontrado = &objeto;
                 distanciaMinima = distancia;
             }
         }
     }
+
     return encontrado;
 }
 
-const EncuentroAleatorio::Zonas& EncuentroAleatorio::obtenerZonas() const
-{
+const std::list<ZonaEncuentro>& EncuentroAleatorio::obtenerZonas() const {
     return _zonas;
-}
-
-bool ObjetoEncuentro::transferirEstado(ArchivoPartidaEnCurso& archivo)
-{
-    return archivo(tipo, posicion, usado, presente) &&
-        (tipo == TipoEncuentro::Estacion || tipo == TipoEncuentro::Cofre);
-}
-
-bool EncuentroAleatorio::transferirEstado(ArchivoPartidaEnCurso& archivo)
-{
-    return archivo(_semilla) && archivo.zonas(_zonas, 100000);
 }

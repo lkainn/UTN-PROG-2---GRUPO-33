@@ -1,49 +1,73 @@
-#pragma once
+#ifndef ARCHIVO_ENEMIGOS_H
+#define ARCHIVO_ENEMIGOS_H
 
 #include "Enemigo.h"
 
 #include <cstdio>
-#include <cstdint>
 #include <vector>
 
-// Un renglon de Enemigos.dat: las estadisticas de una variante de enemigo.
-//
-// Son los campos previstos en el informe mas ancho y alto, que hacen falta
-// para construir el enemigo y para su rectangulo de colision. Sin ellos el
-// catalogo no alcanzaria y los tamanios quedarian sueltos en el codigo.
-//
-// Solo tipos simples y arreglos de char: un std::string guarda internamente un
-// puntero, y volcarlo al archivo guardaria una direccion de memoria que manana
-// no significa nada.
-struct RegistroEnemigo {
-    int idEnemigo;
-    char nombre[30];
-    int vida;
-    int dano;
-    float velocidad;
-    int experienciaOtorgada;
-    int chatarraOtorgada;
-    float ancho;
-    float alto;
-    std::uint32_t eliminado = 0;
+const int TAMANIO_NOMBRE_ENEMIGO = 30;
+
+// Un registro de Enemigos.dat: estadisticas base de una variante de enemigo.
+// Usa solo tipos simples y char[] para poder grabarse en un archivo binario.
+class RegistroEnemigo
+{
+public:
+    RegistroEnemigo(int idEnemigo = 0, const char* nombre = "", int vida = 0,
+                    int dano = 0, float velocidad = 0.0f,
+                    int experienciaOtorgada = 0, int chatarraOtorgada = 0,
+                    float ancho = 0.0f, float alto = 0.0f, bool eliminado = false);
+
+    int obtenerIdEnemigo() const;
+    const char* obtenerNombre() const;
+    int obtenerVida() const;
+    int obtenerDano() const;
+    float obtenerVelocidad() const;
+    int obtenerExperienciaOtorgada() const;
+    int obtenerChatarraOtorgada() const;
+    float obtenerAncho() const;
+    float obtenerAlto() const;
+    bool estaEliminado() const;
+
+    void establecerVida(int vida);
+    void establecerDano(int dano);
+    void establecerVelocidad(float velocidad);
+    bool establecerEliminado(bool eliminado);
+
+    bool esValido() const;
+
+private:
+    int _idEnemigo;
+    char _nombre[TAMANIO_NOMBRE_ENEMIGO];
+    int _vida;
+    int _dano;
+    float _velocidad;
+    int _experienciaOtorgada;
+    int _chatarraOtorgada;
+    float _ancho;
+    float _alto;
+    bool _eliminado;
 };
 
 // Catalogo de variantes de enemigo guardado en datos/Enemigos.dat.
-//
-// El archivo es obligatorio y se lee al empezar la partida.
-class ArchivoEnemigos {
-    public:
-        static const char* RUTA;
+class ArchivoEnemigos
+{
+public:
+    static const char* RUTA;
 
-        // Devuelve cuatro registros ordenados por ID o informa un error de lectura.
-        std::vector<RegistroEnemigo> leerCatalogo();
+    // Carga los cuatro registros ordenados por ID si el archivo es valido.
+    bool leerCatalogo(std::vector<RegistroEnemigo>& catalogo) const;
+    bool guardarCatalogo(const std::vector<RegistroEnemigo>& catalogo) const;
 
-        bool guardarCatalogo(const std::vector<RegistroEnemigo>& catalogo);
-
+private:
+    bool obtenerRuta(char* ruta, int capacidad) const;
+    bool leerRegistro(FILE* archivo, bool incluirEliminado, RegistroEnemigo& registro) const;
+    bool escribirRegistro(FILE* archivo, const RegistroEnemigo& registro) const;
+    bool ordenarCatalogo(const std::vector<RegistroEnemigo>& registros,
+                         std::vector<RegistroEnemigo>& ordenados) const;
 };
 
-// Construye un enemigo de la variante descrita por el registro, en la posicion
-// indicada. Es el reemplazo de crearEnemigo() una vez que los valores salen
-// del archivo en lugar de estar escritos en el codigo.
-Enemigo crearEnemigoDesdeCatalogo(const RegistroEnemigo& registro,
-                                  float x, float y);
+// Construye un enemigo de la variante descrita por el registro en (x, y).
+Enemigo crearEnemigoDesdeCatalogo(const RegistroEnemigo& registro, float x, float y);
+
+#endif
