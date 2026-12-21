@@ -1,5 +1,4 @@
-#ifndef ARCHIVO_ENEMIGOS_H
-#define ARCHIVO_ENEMIGOS_H
+#pragma once
 
 #include "Enemigo.h"
 
@@ -7,6 +6,7 @@
 #include <vector>
 
 const int TAMANIO_NOMBRE_ENEMIGO = 30;
+const char RUTA_ENEMIGOS[] = "datos/Enemigos.dat";
 
 // Un registro de Enemigos.dat: estadisticas base de una variante de enemigo.
 // Usa solo tipos simples y char[] para poder grabarse en un archivo binario.
@@ -53,21 +53,15 @@ private:
 class ArchivoEnemigos
 {
 public:
-    static const char* RUTA;
-
     // Carga los cuatro registros ordenados por ID si el archivo es valido.
     bool leerCatalogo(std::vector<RegistroEnemigo>& catalogo) const;
     bool guardarCatalogo(const std::vector<RegistroEnemigo>& catalogo) const;
 
 private:
-    bool obtenerRuta(char* ruta, int capacidad) const;
     bool leerRegistro(FILE* archivo, bool incluirEliminado, RegistroEnemigo& registro) const;
     bool escribirRegistro(FILE* archivo, const RegistroEnemigo& registro) const;
-    bool ordenarCatalogo(const std::vector<RegistroEnemigo>& registros,
-                         std::vector<RegistroEnemigo>& ordenados) const;
+    bool ubicarRegistro(const RegistroEnemigo& registro, RegistroEnemigo ordenados[]) const;
 };
 
 // Construye un enemigo de la variante descrita por el registro en (x, y).
 Enemigo crearEnemigoDesdeCatalogo(const RegistroEnemigo& registro, float x, float y);
-
-#endif
